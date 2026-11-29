@@ -17,6 +17,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 ### Fixed
 
 - Outlook and Microsoft 365 events remind as Outlook has them set, rather than never.
+- The terminal calendar's month and week keep the days' names at the top as they scroll, in a
+  terminal too short to show them whole.
 
 ## 0.7.7 - 2026-11-27
 
