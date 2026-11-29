@@ -256,6 +256,18 @@ EventEdit EventActions::toEdit(const QVariantMap &changes)
         edit.optionalGuests = changes.value(u"optionalGuests"_s).toStringList();
     if (has(u"videoCall"_s))
         edit.videoCall = changes.value(u"videoCall"_s).toBool();
+    if (changes.value(u"calendarReminders"_s).toBool()) {
+        // Calendars without reminders of their own take Callie's default instead.
+        edit.calendarReminders = true;
+        const Settings *settings = SettingsForeign::create(nullptr, nullptr);
+        const int minutes = settings ? settings->reminderMinutes() : -1;
+        edit.reminders = minutes < 0 ? QList<int>{} : QList<int>{minutes};
+    } else if (has(u"reminders"_s)) {
+        QList<int> minutes;
+        for (const QVariant &each : changes.value(u"reminders"_s).toList())
+            minutes.append(each.toInt());
+        edit.reminders = minutes;
+    }
     return edit;
 }
 
@@ -429,6 +441,30 @@ bool EventActions::canAddCall(const QString &calendarId) const
     return std::ranges::any_of(calendars, [&calendarId](const CalendarInfo &c) {
         return c.id == calendarId && c.videoCalls;
     });
+}
+
+int EventActions::reminderLimit(const QString &calendarId) const
+{
+    const QList<CalendarInfo> calendars = m_source ? m_source->calendars() : QList<CalendarInfo>();
+    const auto found = std::ranges::find(calendars, calendarId, &CalendarInfo::id);
+    return found != calendars.cend() ? found->reminderLimit : 0;
+}
+
+QString EventActions::reminderLabel(int minutes)
+{
+    if (minutes <= 0)
+        return tr("At the start");
+    // The singulars spelled out, so they read right before any translation is loaded.
+    const auto in = [](int count, const QString &one, const QString &many) {
+        return count == 1 ? one : many.arg(count);
+    };
+    if (minutes % (7 * 24 * 60) == 0)
+        return in(minutes / (7 * 24 * 60), tr("1 week before"), tr("%1 weeks before"));
+    if (minutes % (24 * 60) == 0)
+        return in(minutes / (24 * 60), tr("1 day before"), tr("%1 days before"));
+    if (minutes % 60 == 0)
+        return in(minutes / 60, tr("1 hour before"), tr("%1 hours before"));
+    return in(minutes, tr("1 minute before"), tr("%1 minutes before"));
 }
 
 QString EventActions::callServiceFor(const QString &calendarId) const

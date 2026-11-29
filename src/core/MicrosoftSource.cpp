@@ -272,6 +272,7 @@ QList<CalendarInfo> MicrosoftSource::calendars() const
                               !readState(folder->path).meetings.isEmpty();
         calendar.videoCallService = calendar.videoCalls ? u"teams"_s : QString();
         calendar.account = keyFor(calendar.account);
+        calendar.reminderLimit = 1;
     }
     return list;
 }

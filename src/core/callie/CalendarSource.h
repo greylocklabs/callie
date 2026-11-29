@@ -36,6 +36,8 @@ struct CalendarInfo
     /// Whether guests added to its events are sent invitations, by Callie or
     /// the server; a calendar only on this computer cannot send any.
     bool invites = false;
+    /// How many reminders an event in it keeps, as Outlook keeps one; 0 for any number.
+    int reminderLimit = 0;
 };
 
 /// What a source holds for a range, read at one moment: its calendars and the

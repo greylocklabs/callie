@@ -913,6 +913,34 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reminders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The calendar&apos;s own reminders, or Callie&apos;s where it has none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a reminder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Take this reminder off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outlook keeps only the first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Calendar</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3408,6 +3436,42 @@
     </message>
     <message>
         <source>This calendar is only on this computer, so guests are kept with the event but not sent invitations.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>At the start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 week before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 weeks before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 day before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 days before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 hour before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 hours before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 minute before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 minutes before</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
