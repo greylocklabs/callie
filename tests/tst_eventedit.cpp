@@ -57,7 +57,16 @@ public:
     /// "respond", "delete" or "move", then "series" or "one"; or "update"
     /// with the scope and whether the repeat changes.
     QStringList calls;
+    /// How many reminders each calendar keeps, or 0 for any number.
+    int reminderLimit = 0;
 
+    QList<CalendarInfo> calendars() const override
+    {
+        QList<CalendarInfo> calendars = SampleSource::calendars();
+        for (CalendarInfo &calendar : calendars)
+            calendar.reminderLimit = reminderLimit;
+        return calendars;
+    }
     void respond(const Event &event, const QString &status, bool wholeSeries, Created done) override
     {
         calls.append(u"respond "_s + (wholeSeries ? u"series"_s : u"one"_s));
@@ -743,6 +752,8 @@ void TestEventEdit::guestsCanBeMadeOptional()
 
 void TestEventEdit::remindersAreSetInMoreOptions()
 {
+    // Its calendar keeps two.
+    m_source->reminderLimit = 2;
     // The sample says nothing of its reminders, so its calendar's own stand.
     QQuickItem *form = openEditor(u"Dentist"_s);
     QVERIFY(form);
@@ -763,6 +774,8 @@ void TestEventEdit::remindersAreSetInMoreOptions()
     QMetaObject::invokeMethod(add, "activated", Q_ARG(QVariant, 10));
     QVERIFY(!form->property("remindersDefault").toBool());
     QCOMPARE(changes().value(u"reminders"_s).toList(), (QVariantList{10, 60}));
+    // Two is all it keeps, so no more are offered.
+    QTRY_VERIFY(!add->isVisible());
 
     // Clicked, one comes off.
     QQuickItem *hour = nullptr;
@@ -771,6 +784,7 @@ void TestEventEdit::remindersAreSetInMoreOptions()
     // The form runs past the test's window, so the button is pressed as a click would.
     QMetaObject::invokeMethod(hour, "clicked");
     QTRY_COMPARE(changes().value(u"reminders"_s).toList(), QVariantList{10});
+    QTRY_VERIFY(add->isVisible());
 
     // Default goes back to the calendar's own, which is no change here.
     auto *standard = form->findChild<QQuickItem *>(u"defaultReminders"_s);

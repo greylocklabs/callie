@@ -48,6 +48,7 @@ Column {
     property bool remindersDefault: true
     /// The reminders the Add menu offers, in minutes.
     readonly property var reminderChoices: [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
+    readonly property int reminderLimit: actions ? actions.reminderLimit(calendar) : 0
     /// The calendar the event is to be in; another one moves it, whole series and all.
     property string calendar
     /// The calendars it can move to, read whenever an event is opened.
@@ -750,6 +751,9 @@ Column {
             }
             Dropdown {
                 objectName: "addReminder"
+                // Only as many as the calendar keeps, where it has a limit.
+                visible: root.reminderLimit <= 0 || root.remindersDefault || root.reminders.length
+                         < root.reminderLimit
                 minimumWidth: 0
                 maximumWidth: root.width - remindersLabel.width - 2 * parent.spacing - 120
                 model: [
@@ -796,11 +800,14 @@ Column {
             }
         }
         Text {
-            visible: !root.remindersDefault && root.reminders.length > 1 && root.actions.reminderLimit(
-                         root.calendar) === 1
+            // Moved to a calendar that keeps fewer.
+            visible: !root.remindersDefault && root.reminderLimit > 0 && root.reminders.length
+                     > root.reminderLimit
             width: parent.width
             wrapMode: Text.Wrap
-            text: qsTr("Outlook keeps only the first.")
+            text: root.reminderLimit === 1 ? qsTr("This calendar keeps only the first.") : qsTr(
+                                                 "This calendar keeps only the first %1.").arg(
+                                                 root.reminderLimit)
             color: Theme.textMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.textSm

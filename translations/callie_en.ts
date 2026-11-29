@@ -937,7 +937,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Outlook keeps only the first.</source>
+        <source>This calendar keeps only the first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This calendar keeps only the first %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
