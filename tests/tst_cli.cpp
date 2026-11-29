@@ -525,6 +525,10 @@ void TestCli::editSetsRemindersAndATimeZone()
     QCOMPARE(edited(options), 2);
     options.remind = u"5w"_s;
     QCOMPARE(edited(options), 2);
+    options.remind = u"99999999999"_s;
+    QCOMPARE(edited(options), 2);
+    options.remind = u"99999999w"_s;
+    QCOMPARE(edited(options), 2);
 
     // A new zone keeps the clock times, so the event moves to that hour there.
     EditOptions zone;
@@ -534,6 +538,14 @@ void TestCli::editSetsRemindersAndATimeZone()
     QCOMPARE(moved.zone, u"Asia/Tokyo"_s);
     QCOMPARE(moved.start.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(16, 0));
     QCOMPARE(moved.end.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(17, 0));
+    // Only the end given, the start keeps the event's own zone's clock time, not Callie's.
+    zone.zone = u"Europe/Berlin"_s;
+    zone.end = u"18:00"_s;
+    QCOMPARE(edited(zone), 0);
+    const QTimeZone berlin("Europe/Berlin");
+    QCOMPARE(dentist().start.toTimeZone(berlin).time(), QTime(16, 0));
+    QCOMPARE(dentist().end.toTimeZone(berlin).time(), QTime(18, 0));
+    zone.end.reset();
     zone.zone = u"Mars/Base"_s;
     QCOMPARE(edited(zone), 2);
 
