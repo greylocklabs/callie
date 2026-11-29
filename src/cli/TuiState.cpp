@@ -17,6 +17,7 @@
 #include <QSet>
 #include <QTextDocumentFragment>
 #include <QTextStream>
+#include <QTimeZone>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -628,6 +629,14 @@ bool TuiState::pressTyping(const QString &key)
             complete(names);
         } else if (field() == Field::Repeats) {
             complete(Repeat::choices());
+        } else if (field() == Field::Reminders) {
+            complete(
+                {u"default"_s, u"none"_s, u"5m"_s, u"10m"_s, u"15m"_s, u"30m"_s, u"1h"_s, u"1d"_s});
+        } else if (field() == Field::TimeZone) {
+            QStringList zones;
+            for (const QByteArray &id : QTimeZone::availableTimeZoneIds())
+                zones.append(QString::fromUtf8(id));
+            complete(zones);
         } else {
             return false;
         }
@@ -804,6 +813,8 @@ void TuiState::submit()
         case Field::Ends: options.end = text; break;
         case Field::Calendar: options.calendar = text; break;
         case Field::Repeats: options.repeat = text; break;
+        case Field::Reminders: options.remind = text; break;
+        case Field::TimeZone: options.zone = text; break;
         case Field::Guests:
             options.guests = text.split(QRegularExpression(u"[,\\s]+"_s), Qt::SkipEmptyParts);
             break;
@@ -1080,8 +1091,9 @@ std::optional<Event> TuiState::editing() const
 
 QList<TuiState::Field> TuiState::fields()
 {
-    return {Field::Title,    Field::Where,   Field::Starts, Field::Ends, Field::AllDay,
-            Field::Calendar, Field::Repeats, Field::Guests, Field::Call, Field::Notes};
+    return {Field::Title,     Field::Where,    Field::Starts,   Field::Ends,
+            Field::AllDay,    Field::TimeZone, Field::Calendar, Field::Repeats,
+            Field::Reminders, Field::Guests,   Field::Call,     Field::Notes};
 }
 
 QString TuiState::fieldName(Field field)
@@ -1094,6 +1106,8 @@ QString TuiState::fieldName(Field field)
     case Field::AllDay: return tr("All day");
     case Field::Calendar: return tr("Calendar");
     case Field::Repeats: return tr("Repeats");
+    case Field::Reminders: return tr("Reminders");
+    case Field::TimeZone: return tr("Time zone");
     case Field::Guests: return tr("Guests");
     case Field::Call: return tr("Video call");
     case Field::Notes: return tr("Notes");
@@ -1124,6 +1138,14 @@ QString TuiState::fieldValue(const Event &event, Field field) const
         }
         return event.calendarId;
     case Field::Repeats: return Repeat::choiceOf(event.recurrence, times.date(event.start).date());
+    // As callie edit reads them, and "default" where the calendar or Callie decides.
+    case Field::Reminders:
+        return event.remindersKnown ? remindersText(event.reminders) : u"default"_s;
+    // An all-day event has none; a timed one is in its own, else the one Callie shows.
+    case Field::TimeZone:
+        return event.allDay            ? QString()
+               : !event.zone.isEmpty() ? event.zone
+                                       : QString::fromUtf8(times.zone().id());
     case Field::Guests: {
         QStringList guests;
         for (const Guest &guest : event.guests) {

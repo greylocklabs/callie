@@ -9,6 +9,9 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - Callie's text follows the text size the desktop sets, in GNOME or KDE, and Settings,
   Appearance has a Text size to make it larger or smaller on top, as in Jot.
+- An event's reminders and time zone can be changed in the terminal calendar's form and with
+  `callie edit --remind 10m,1h` (or `none`, or `default`) and `--zone Europe/Berlin`, which
+  keeps its clock times in the new zone. Outlook keeps only the first reminder.
 
 ### Fixed
 

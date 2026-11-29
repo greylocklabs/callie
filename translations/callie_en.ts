@@ -320,6 +320,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>there is no time zone %1; try one such as Europe/Berlin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>an all-day event has no time zone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not read the reminders %1; try 10m, 1h, none or default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>an event keeps five reminders at most</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a reminder can be four weeks before at most</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>--repeat is one of %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4345,6 +4365,14 @@
     </message>
     <message>
         <source>Repeats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reminders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time zone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

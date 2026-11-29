@@ -94,6 +94,7 @@ private Q_SLOTS:
     void movesWithinAndBetweenDaysInTheWeeksGrid();
     void placesAnEventFromTheDayBeforeAtMidnight();
     void fillsInANewEventsForm();
+    void setsRemindersAndATimeZoneInTheForm();
     void changesARepeatFromAnOccurrence();
     void callFieldIsTheEventsOwnCall();
     void detailsOpenPlacesAndCopyLinks();
@@ -582,6 +583,49 @@ void TestTui::changesARepeatFromAnOccurrence()
     m_state->press(u"Enter"_s);
     QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
     QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Repeats), u"daily"_s);
+}
+
+void TestTui::setsRemindersAndATimeZoneInTheForm()
+{
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    // Up or down the form to `field`.
+    const auto to = [this](TuiState::Field field) {
+        const QList<TuiState::Field> all = TuiState::fields();
+        while (m_state->field() != field)
+            m_state->press(all.indexOf(m_state->field()) < all.indexOf(field) ? u"j"_s : u"k"_s);
+    };
+    const auto value = [this](TuiState::Field field) {
+        return m_state->fieldValue(*m_state->editing(), field);
+    };
+
+    // Reminders as callie edit reads them; what the calendar decides is its default.
+    to(TuiState::Field::Reminders);
+    QCOMPARE(value(TuiState::Field::Reminders), u"default"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"10m, 1h"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QCOMPARE(value(TuiState::Field::Reminders), u"10m, 1h"_s);
+    // Tab offers the usual ones.
+    m_state->press(u"Enter"_s);
+    retype(u"no"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"none"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(value(TuiState::Field::Reminders), u"none"_s);
+
+    // A time zone, completed by name, keeps the clock times there.
+    to(TuiState::Field::TimeZone);
+    m_state->press(u"Enter"_s);
+    retype(u"Asia/Tok"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"Asia/Tokyo"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QCOMPARE(value(TuiState::Field::TimeZone), u"Asia/Tokyo"_s);
+    QCOMPARE(m_state->editing()->start.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(16, 0));
 }
 
 void TestTui::callFieldIsTheEventsOwnCall()
