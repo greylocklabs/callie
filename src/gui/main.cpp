@@ -1,5 +1,6 @@
 #include "AccountsController.h"
 #include "Clock.h"
+#include "DesktopTextScale.h"
 #include "EventModelForeign.h"
 #include "ExportController.h"
 #include "ImportController.h"
@@ -193,6 +194,20 @@ int main(int argc, char *argv[])
     for (const QString &warning : callie::ThemeController::instance()->warnings())
         err << "callie-gui: theme: " << warning << "\n";
     err.flush();
+
+    // Text as large as the desktop draws its own, and the Text size setting on top. A run for
+    // screenshots keeps the theme's own, so they look the same on any desktop.
+    callie::ThemeController *theme = callie::ThemeController::instance();
+    const auto userTextScale = [&settings, theme] {
+        theme->setUserTextScale(settings.textScale() / 100.0);
+    };
+    userTextScale();
+    QObject::connect(&settings, &callie::Settings::textScaleChanged, theme, userTextScale);
+    callie::DesktopTextScale desktopText;
+    QObject::connect(&desktopText, &callie::DesktopTextScale::scaleChanged, theme,
+                     &callie::ThemeController::setDesktopTextScale);
+    if (!parser.isSet(screenshotOption))
+        desktopText.start();
 
     // Basic style: everything visual comes from the theme, not a platform style.
     QQuickStyle::setStyle(QStringLiteral("Basic"));

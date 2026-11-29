@@ -14,6 +14,7 @@ class TestSettings : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void keepsTheTextSize();
     void init();
     void defaultsWithoutAFile();
     void choicesSurviveARestart();
@@ -579,6 +580,22 @@ void TestSettings::themesInTheFolderTravelWithIt()
     // A theme elsewhere keeps its whole path.
     Settings(path()).setTheme(u"/somewhere/else.toml"_s);
     QCOMPARE(Settings(path()).theme(), u"/somewhere/else.toml"_s);
+}
+
+void TestSettings::keepsTheTextSize()
+{
+    Settings settings(path());
+    QCOMPARE(settings.textScale(), 100);
+    QSignalSpy changed(&settings, &Settings::textScaleChanged);
+    settings.setTextScale(125);
+    // Only one of the sizes offered.
+    settings.setTextScale(133);
+    QCOMPARE(settings.textScale(), 125);
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(Settings(path()).textScale(), 125);
+    settings.reset();
+    QCOMPARE(settings.textScale(), 100);
+    QCOMPARE(changed.size(), 2);
 }
 
 QTEST_GUILESS_MAIN(TestSettings)

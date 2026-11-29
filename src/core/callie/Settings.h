@@ -59,6 +59,9 @@ class Settings : public QObject
     Q_PROPERTY(callie::Times *times READ times NOTIFY timesChanged)
     /// A built-in theme id or a theme file path; empty is the default theme.
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
+    /// How large Callie's text is drawn, in percent of the theme's own, on top of the desktop's
+    /// text size: one of textScales().
+    Q_PROPERTY(int textScale READ textScale WRITE setTextScale NOTIFY textScaleChanged)
     Q_PROPERTY(QStringList collapsedAccounts READ collapsedAccounts NOTIFY collapsedAccountsChanged)
     /// The user's own name and color for calendars, by CalendarInfo::id, as
     /// {"name", "color"}; either can be missing, which keeps the calendar's own.
@@ -202,6 +205,9 @@ public:
 
     [[nodiscard]] QString theme() const { return m_theme; }
     void setTheme(const QString &idOrPath);
+    [[nodiscard]] static QList<int> textScales();
+    [[nodiscard]] int textScale() const { return m_textScale; }
+    void setTextScale(int percent);
 
     [[nodiscard]] QString newEventCalendar() const { return m_newEventCalendar; }
     void setNewEventCalendar(const QString &id);
@@ -264,6 +270,7 @@ Q_SIGNALS:
     void hiddenCalendarsChanged();
     void timesChanged();
     void themeChanged();
+    void textScaleChanged();
     void collapsedAccountsChanged();
     void calendarLooksChanged();
     void accountNamesChanged();
@@ -328,6 +335,7 @@ private:
     bool m_notify = true;
     bool m_callCard = true;
     int m_reminderMinutes = 10;
+    int m_textScale = 100;
     bool m_keepRunning = false;
     bool m_checkForUpdates = true;
 };
