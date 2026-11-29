@@ -132,6 +132,7 @@ private Q_SLOTS:
     void agendaGivesIdsToScripts();
     void nextIsOneLineForAStatusBar();
     void agendaMarksCallsInNotes();
+    void agendaTakesTheClockSetting();
     void agendaLeavesOutWorkPlaces();
     void agendaTakesTheThemesColors();
     void hiddenCalendarsStayHidden();
@@ -256,6 +257,27 @@ void TestCli::agendaMarksCallsInNotes()
     m_outStream->flush();
     const QString line = m_out.split(u'\n').filter(u"Pairing"_s).value(0);
     QVERIFY2(line.contains(u"↗"_s), qPrintable(m_out));
+}
+
+void TestCli::agendaTakesTheClockSetting()
+{
+    EventDraft draft;
+    draft.calendarId = m_source->calendars().first().id;
+    draft.summary = u"Pairing"_s;
+    draft.start = at(7, 18);
+    draft.end = at(7, 19);
+    m_source->createEvent(draft, [](const QString &) {});
+    const auto pairing = [this] {
+        m_out.clear();
+        m_commands->agenda(1, false);
+        m_outStream->flush();
+        return m_out.split(u'\n').filter(u"Pairing"_s).value(0);
+    };
+    // As `callie next` and the app show times, by the clock Settings chooses.
+    m_settings->setTimeFormat(Settings::TimeFormat::TwelveHour);
+    QVERIFY2(pairing().contains(u"6:00 PM–7:00 PM"_s), qPrintable(m_out));
+    m_settings->setTimeFormat(Settings::TimeFormat::TwentyFourHour);
+    QVERIFY2(pairing().contains(u"18:00–19:00"_s), qPrintable(m_out));
 }
 
 void TestCli::agendaTakesTheThemesColors()

@@ -10,6 +10,8 @@
 #include "callie/Repeat.h"
 #include "callie/SearchModel.h"
 #include "callie/Settings.h"
+#include "callie/TimeFormat.h"
+#include "callie/Times.h"
 
 #include <QColor>
 #include <QEventLoop>
@@ -221,10 +223,20 @@ int Commands::contacts(ContactBook &book, const QString &text, bool json)
 void Commands::print(const QList<Event> &events, bool json, bool byDay)
 {
     const QDate today = m_now.toTimeZone(m_zone).date();
+    // In the clock Settings chooses, as `callie next` and the app show it; as wide as the
+    // widest, so the titles line up.
+    const bool use24Hour = m_settings.times()->use24Hour();
+    const auto when = [&](const Event &e) {
+        return e.allDay ? u"all-day"_s
+                        : formatClock(e.start.toTimeZone(m_zone).time(), use24Hour) + u"–"_s +
+                              formatClock(e.end.toTimeZone(m_zone).time(), use24Hour);
+    };
+    qsizetype width = 0;
+    for (const Event &e : events)
+        width = std::max(width, when(e).size());
     QDate current;
     for (const Event &e : events) {
         const QDateTime start = e.start.toTimeZone(m_zone);
-        const QDateTime end = e.end.toTimeZone(m_zone);
         if (json)
             continue;
         // Events already under way when the range starts are listed under today.
@@ -235,9 +247,7 @@ void Commands::print(const QList<Event> &events, bool json, bool byDay)
                 day == today ? tr("Today") : QLocale().toString(day, QStringLiteral("ddd d MMM"));
             m_out << "\n" << m_paint.bold(day == today ? m_paint.accent(label) : label) << "\n";
         }
-        QString time = e.allDay ? u"all-day"_s
-                                : start.toString(u"HH:mm"_s) + u"–"_s + end.toString(u"HH:mm"_s);
-        time = time.leftJustified(11);
+        QString time = when(e).leftJustified(width);
         if (!byDay)
             time = QLocale().toString(day, u"ddd d MMM"_s).leftJustified(10) + u"  "_s + time;
         // On a terminal, each event's calendar shows as a dot in its color.
