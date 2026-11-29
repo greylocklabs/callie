@@ -62,6 +62,12 @@ endif()
 
 if(CALLIE_BUILD_TESTS)
     enable_testing()
+    # A distribution's link-time optimization is for what it installs; linking every test with it
+    # takes most of a package build. With GCC the objects keep plain code too, for the tests.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_FLAGS MATCHES "-flto")
+        add_compile_options(-ffat-lto-objects)
+        set(CALLIE_TESTS_WITHOUT_LTO ON)
+    endif()
 endif()
 
 # Shared code and the built-in themes, from greylocklabs/core, built for Callie.

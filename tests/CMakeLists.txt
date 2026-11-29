@@ -5,6 +5,9 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 function(callie_add_test name)
     qt_add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE Qt6::Test calliecore)
+    if(CALLIE_TESTS_WITHOUT_LTO)
+        target_link_options(${name} PRIVATE -fno-lto)
+    endif()
     add_test(NAME ${name} COMMAND ${name})
     # The same on the host and inside a Flatpak build; tests that want a Flatpak say so.
     set_tests_properties(${name} PROPERTIES ENVIRONMENT
