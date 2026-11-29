@@ -3,6 +3,13 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Added
+
+- Callie's text follows the text size the desktop sets, in GNOME or KDE, and Settings,
+  Appearance has a Text size to make it larger or smaller on top, as in Jot.
+
 ## 0.7.7 - 2026-11-27
 
 ### Added

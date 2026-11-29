@@ -10,7 +10,27 @@
 #include <QFontDatabase>
 #include <QTimer>
 
+#include <algorithm>
+
 namespace callie {
+
+void ThemeController::setDesktopTextScale(qreal scale)
+{
+    scale = std::clamp(scale, 0.5, 3.0);
+    if (qFuzzyCompare(scale, m_desktopTextScale))
+        return;
+    m_desktopTextScale = scale;
+    Q_EMIT textScaleChanged();
+}
+
+void ThemeController::setUserTextScale(qreal scale)
+{
+    scale = std::clamp(scale, 0.5, 3.0);
+    if (qFuzzyCompare(scale, m_userTextScale))
+        return;
+    m_userTextScale = scale;
+    Q_EMIT textScaleChanged();
+}
 
 ThemeController::ThemeController(QObject *parent)
     : QObject(parent), m_spec(greylock::ThemeLoader::defaultTheme()),

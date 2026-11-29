@@ -44,6 +44,7 @@ const QString kCalendarLooks = u"calendars/looks"_s;
 const QString kAccountNames = u"calendars/accountNames"_s;
 const QString kAccountPhotos = u"calendars/accountPhotos"_s;
 const QString kTheme = u"appearance/theme"_s;
+const QString kTextScale = u"appearance/textScale"_s;
 const QString kView = u"view/current"_s;
 const QString kLastSeenVersion = u"app/lastSeenVersion"_s;
 const QString kNewEventCalendar = u"events/newEventCalendar"_s;
@@ -149,6 +150,9 @@ void Settings::load()
     m_theme = theme.endsWith(u".toml"_s) && QDir::isRelativePath(theme)
                   ? QDir::cleanPath(QFileInfo(m_store.fileName()).dir().filePath(theme))
                   : theme;
+    m_textScale = get(kTextScale, 100).toInt();
+    if (!textScales().contains(m_textScale))
+        m_textScale = 100;
     const QString view = get(kView).toString();
     m_view = kViews.contains(view) ? view : u"week"_s;
     m_lastSeenVersion = get(kLastSeenVersion).toString();
@@ -692,6 +696,20 @@ QString Settings::accountName(const QString &account) const
     return m_accountNames.value(account, account).toString();
 }
 
+QList<int> Settings::textScales()
+{
+    return {90, 100, 110, 125, 150};
+}
+
+void Settings::setTextScale(int percent)
+{
+    if (m_textScale == percent || !textScales().contains(percent))
+        return;
+    m_textScale = percent;
+    put(kTextScale, percent);
+    Q_EMIT textScaleChanged();
+}
+
 void Settings::reset()
 {
     m_store.clear();
@@ -705,6 +723,7 @@ void Settings::reset()
     const QVariantMap looks = m_calendarLooks, accountNames = m_accountNames;
     const QVariantMap accountPhotos = m_accountPhotos;
     const QString theme = m_theme;
+    const int textScale = m_textScale;
     const QString view = m_view;
     const QString defaultCalendar = m_defaultCalendar;
     const QString videoCallService = m_videoCallService;
@@ -757,6 +776,8 @@ void Settings::reset()
         Q_EMIT accountNamesChanged();
     if (theme != m_theme)
         Q_EMIT themeChanged();
+    if (textScale != m_textScale)
+        Q_EMIT textScaleChanged();
     if (view != m_view)
         Q_EMIT viewChanged();
     if (defaultCalendar != m_defaultCalendar)

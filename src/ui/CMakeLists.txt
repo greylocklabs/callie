@@ -46,6 +46,8 @@ qt_add_qml_module(callieui
         ReleaseInfo.cpp
         ThemeController.h
         ThemeController.cpp
+        DesktopTextScale.h
+        DesktopTextScale.cpp
         ThemesController.h
         ThemesController.cpp
         WindowButtons.h
