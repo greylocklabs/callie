@@ -141,6 +141,7 @@ private Q_SLOTS:
     void addGoesInTheDefaultCalendar();
     void editMovesAndKeepsTheLength();
     void editMarksOptionalGuests();
+    void editSetsRemindersAndATimeZone();
     void editMovesToAnotherCalendar();
     void editVideoMakesAZoomMeetingWhenChosen();
     void editAllDayEndsOnItsLastDay();
@@ -496,6 +497,52 @@ void TestCli::editMarksOptionalGuests()
     QCOMPARE(guests.size(), 3);
     QVERIFY(guests.at(0).optional);
     QVERIFY(!guests.at(1).optional);
+}
+
+void TestCli::editSetsRemindersAndATimeZone()
+{
+    const QString id = u"sample-3-16-0-2026-10-07"_s;
+    const auto edited = [&](EditOptions options) {
+        return run([&](auto done) { m_commands->edit(id, options, {}, done); });
+    };
+    const auto dentist = [this] { return named(u"Dentist"_s, QDate(2026, 10, 7)); };
+    EditOptions options;
+    options.remind = u"10m, 1h"_s;
+    QCOMPARE(edited(options), 0);
+    QVERIFY(dentist().remindersKnown);
+    QCOMPARE(dentist().reminders, (QList<int>{10, 60}));
+    options.remind = u"none"_s;
+    QCOMPARE(edited(options), 0);
+    QVERIFY(dentist().remindersKnown && dentist().reminders.isEmpty());
+    // The calendar's own come back; till its next sync, Callie's default.
+    options.remind = u"default"_s;
+    QCOMPARE(edited(options), 0);
+    QVERIFY(!dentist().remindersKnown);
+    // What it cannot keep, or read, is refused.
+    options.remind = u"soon"_s;
+    QCOMPARE(edited(options), 2);
+    options.remind = u"1m,2m,3m,4m,5m,6m"_s;
+    QCOMPARE(edited(options), 2);
+    options.remind = u"5w"_s;
+    QCOMPARE(edited(options), 2);
+
+    // A new zone keeps the clock times, so the event moves to that hour there.
+    EditOptions zone;
+    zone.zone = u"Asia/Tokyo"_s;
+    QCOMPARE(edited(zone), 0);
+    const Event moved = dentist();
+    QCOMPARE(moved.zone, u"Asia/Tokyo"_s);
+    QCOMPARE(moved.start.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(16, 0));
+    QCOMPARE(moved.end.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(17, 0));
+    zone.zone = u"Mars/Base"_s;
+    QCOMPARE(edited(zone), 2);
+
+    // Reminders read and written back as typed.
+    QCOMPARE(remindersOf(u"1h 30"_s), (QList<int>{60, 30}));
+    QCOMPARE(remindersOf(u"2d,1w"_s), (QList<int>{2880, 10080}));
+    QVERIFY(!remindersOf(u"default"_s));
+    QCOMPARE(remindersText({10, 60, 1440, 10080, 90}), u"10m, 1h, 1d, 1w, 90m"_s);
+    QCOMPARE(remindersText({}), u"none"_s);
 }
 
 void TestCli::editMovesToAnotherCalendar()

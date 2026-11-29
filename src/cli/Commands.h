@@ -40,7 +40,17 @@ struct EditOptions
     std::optional<bool> video;
     /// A calendar to move the event to, by name or id; it takes the whole series.
     std::optional<QString> calendar;
+    /// Reminders as remindersOf() reads them: "10m, 1h", "none" or "default".
+    std::optional<QString> remind;
+    /// An IANA time zone, such as "Europe/Berlin", that the event's clock times move to.
+    std::optional<QString> zone;
 };
+
+/// The minutes before an event that `text` names: "10m, 1h, 2d, 1w", a bare number in minutes,
+/// or "none" for an empty list. Nothing for "default", which is no list, or what it cannot read.
+[[nodiscard]] std::optional<QList<int>> remindersOf(const QString &text);
+/// `minutes` as remindersOf() reads them back: "10m, 1h", or "none".
+[[nodiscard]] QString remindersText(const QList<int> &minutes);
 
 /// The event commands, on any calendar source, so they can be tried on
 /// sample data. Each writes what it found to `out` and problems to `err`,

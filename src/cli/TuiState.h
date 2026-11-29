@@ -36,7 +36,20 @@ public:
     /// event being changed, where to move it, or a command.
     enum class Typing { NewEvent, Search, Field, Move, Command, Date };
     /// The fields of an event that can be changed, in the order they are listed.
-    enum class Field { Title, Where, Starts, Ends, AllDay, Calendar, Repeats, Guests, Call, Notes };
+    enum class Field {
+        Title,
+        Where,
+        Starts,
+        Ends,
+        AllDay,
+        TimeZone,
+        Calendar,
+        Repeats,
+        Reminders,
+        Guests,
+        Call,
+        Notes
+    };
     using Now = std::function<QDateTime()>;
 
     TuiState(CalendarSource &source, Settings &settings, Now now, QObject *parent = nullptr);

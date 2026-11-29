@@ -1173,6 +1173,8 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         if (const auto optional = value("optional"))
             options.optionalGuests = optional->split(u',', Qt::SkipEmptyParts);
         options.calendar = value("calendar");
+        options.remind = value("remind");
+        options.zone = value("zone");
         if (const auto video = value("video")) {
             const QString answer = video->toLower();
             if (!QStringList{u"on"_s, u"off"_s, u"yes"_s, u"no"_s}.contains(answer)) {
@@ -1316,6 +1318,12 @@ int main(int argc, char *argv[])
              u"With edit: the guests who need not come, comma separated; the rest are required."_s,
              u"list"_s},
             {{u"video"_s}, u"With edit: on or off, to add or remove a video call."_s, u"on"_s},
+            {{u"remind"_s},
+             u"With edit: reminders before it, such as 10m,1h; none; or default."_s,
+             u"times"_s},
+            {{u"zone"_s},
+             u"With edit: a time zone, such as Europe/Berlin, keeping its clock times."_s,
+             u"zone"_s},
         }) {
         addOption(QCommandLineOption(names, description, valueName));
     }

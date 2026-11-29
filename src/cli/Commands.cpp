@@ -21,7 +21,9 @@
 #include <QLocale>
 #include <QMetaEnum>
 #include <QMetaProperty>
+#include <QRegularExpression>
 #include <QSaveFile>
+#include <QTimeZone>
 
 #include <algorithm>
 
@@ -399,6 +401,48 @@ void Commands::add(const QString &text, const QString &calendarId, const Done &d
     m_source.createEvent(draft, [this, done](const Outcome &outcome) { report(outcome, done); });
 }
 
+std::optional<QList<int>> remindersOf(const QString &text)
+{
+    const QString trimmed = text.trimmed().toLower();
+    if (trimmed == u"none")
+        return QList<int>{};
+    static const QRegularExpression each(u"^(\\d+)\\s*([mhdw]?)$"_s);
+    QList<int> minutes;
+    for (const QString &part :
+         trimmed.split(QRegularExpression(u"[,\\s]+(?=\\d)"_s), Qt::SkipEmptyParts)) {
+        const QRegularExpressionMatch match = each.match(part.trimmed());
+        if (!match.hasMatch())
+            return std::nullopt;
+        const QString unit = match.captured(2);
+        const int scale = unit == u"h"   ? 60
+                          : unit == u"d" ? 24 * 60
+                          : unit == u"w" ? 7 * 24 * 60
+                                         : 1;
+        minutes.append(match.captured(1).toInt() * scale);
+    }
+    if (minutes.isEmpty())
+        return std::nullopt;
+    return minutes;
+}
+
+QString remindersText(const QList<int> &minutes)
+{
+    if (minutes.isEmpty())
+        return u"none"_s;
+    QStringList parts;
+    for (int each : minutes) {
+        if (each > 0 && each % (7 * 24 * 60) == 0)
+            parts.append(u"%1w"_s.arg(each / (7 * 24 * 60)));
+        else if (each > 0 && each % (24 * 60) == 0)
+            parts.append(u"%1d"_s.arg(each / (24 * 60)));
+        else if (each > 0 && each % 60 == 0)
+            parts.append(u"%1h"_s.arg(each / 60));
+        else
+            parts.append(u"%1m"_s.arg(each));
+    }
+    return parts.join(u", "_s);
+}
+
 void Commands::edit(const QString &id, const EditOptions &options, const QString &scopeText,
                     const Done &done)
 {
@@ -470,6 +514,45 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
         edit.start = *start;
         edit.end = *end;
         edit.allDay = allDay;
+    }
+
+    if (options.zone) {
+        const QTimeZone zone(options.zone->trimmed().toUtf8());
+        if (!zone.isValid())
+            return mistake(
+                tr("there is no time zone %1; try one such as Europe/Berlin").arg(*options.zone));
+        if (edit.allDay.value_or(event.allDay))
+            return mistake(tr("an all-day event has no time zone"));
+        // The clock times stay, now in the new zone, as Google's editor does: as typed when
+        // they were given, else as the event's own zone shows them.
+        const QTimeZone own(event.zone.toUtf8());
+        const QTimeZone was = own.isValid() ? own : m_zone;
+        const QDateTime start = edit.start ? *edit.start : event.start.toTimeZone(was);
+        const QDateTime end = edit.end ? *edit.end : event.end.toTimeZone(was);
+        edit.start = QDateTime(start.date(), start.time(), zone);
+        edit.end = QDateTime(end.date(), end.time(), zone);
+        edit.allDay = false;
+    }
+
+    if (options.remind) {
+        // The calendar's own where it has them; elsewhere, Callie's default stands for them.
+        if (options.remind->trimmed().compare(u"default"_s, Qt::CaseInsensitive) == 0) {
+            edit.calendarReminders = true;
+            edit.reminders = m_settings.reminderMinutes() < 0
+                                 ? QList<int>{}
+                                 : QList<int>{m_settings.reminderMinutes()};
+        } else {
+            const std::optional<QList<int>> minutes = remindersOf(*options.remind);
+            if (!minutes)
+                return mistake(tr("could not read the reminders %1; try 10m, 1h, none or default")
+                                   .arg(*options.remind));
+            // Google keeps five; four weeks is as far ahead as any calendar reminds.
+            if (minutes->size() > 5)
+                return mistake(tr("an event keeps five reminders at most"));
+            if (std::ranges::any_of(*minutes, [](int m) { return m > 4 * 7 * 24 * 60; }))
+                return mistake(tr("a reminder can be four weeks before at most"));
+            edit.reminders = *minutes;
+        }
     }
 
     if (options.repeat) {
