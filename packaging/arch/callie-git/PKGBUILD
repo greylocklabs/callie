@@ -39,6 +39,8 @@ prepare() {
 }
 
 build() {
+  # The TUI's tests link FTXUI without link-time optimization, so it keeps plain code too.
+  CXXFLAGS+=" -ffat-lto-objects"
   cmake -B ftxui-build -S "FTXUI-$_ftxui" -G Ninja \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX="$srcdir/ftxui" \
@@ -64,7 +66,7 @@ build() {
 }
 
 check() {
-  TZ=UTC QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+  TZ=UTC QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure --parallel "$(nproc)"
 }
 
 package() {
