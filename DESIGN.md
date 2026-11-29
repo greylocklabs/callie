@@ -152,12 +152,11 @@ The CLI is a first-class surface, not a debug tool. It follows the conventions i
 4. Quiet on success. No "done!" when the absence of an error says it.
 5. Exit codes mean something: 0 success, 1 a real error, 2 usage error.
 6. Never prompt when a flag could have been passed. Never prompt at all when not a TTY.
-7. Times print in the user's local zone, in 24-hour format, with the zone shown only when
-   it differs from local.
+7. Times print in the user's local zone, in the 12 or 24 hour clock Settings chooses, as the
+   app shows them, with the zone shown only when it differs from local.
 8. `callie` with no arguments prints the agenda. The most common thing is the default.
 
-> **TODO(lara):** confirm 7 and 8. 24-hour is my assumption and it is a real preference
-> question; `--days` defaulting to 7 with no subcommand is also a guess.
+> **TODO(lara):** confirm 8. `--days` defaulting to 7 with no subcommand is a guess.
 
 ## Inspiration
 

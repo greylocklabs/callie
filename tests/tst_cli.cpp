@@ -278,6 +278,16 @@ void TestCli::agendaTakesTheClockSetting()
     QVERIFY2(pairing().contains(u"6:00 PM–7:00 PM"_s), qPrintable(m_out));
     m_settings->setTimeFormat(Settings::TimeFormat::TwentyFourHour);
     QVERIFY2(pairing().contains(u"18:00–19:00"_s), qPrintable(m_out));
+    // A morning hour has no leading zero, as `callie next` and the app write it.
+    draft.summary = u"Early"_s;
+    draft.start = at(7, 9);
+    draft.end = at(7, 10);
+    m_source->createEvent(draft, [](const QString &) {});
+    m_out.clear();
+    m_commands->agenda(1, false);
+    m_outStream->flush();
+    QVERIFY2(m_out.split(u'\n').filter(u"Early"_s).value(0).contains(u" 9:00–10:00"_s),
+             qPrintable(m_out));
 }
 
 void TestCli::agendaTakesTheThemesColors()
