@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -42,11 +43,17 @@ struct EventEdit
     std::optional<QStringList> optionalGuests;
     /// True adds a video call to the event, false removes it.
     std::optional<bool> videoCall;
+    /// Minutes before the start to remind, replacing the event's own; an empty list removes
+    /// them all.
+    std::optional<QList<int>> reminders;
+    /// Puts back the calendar's own reminders, where it has its own, as Google's do. Other
+    /// calendars take `reminders` instead, which the caller fills with Callie's default.
+    bool calendarReminders = false;
 
     [[nodiscard]] bool isEmpty() const
     {
         return !summary && !location && !description && !start && !end && !allDay && !recurrence &&
-               !guests && !optionalGuests && !videoCall;
+               !guests && !optionalGuests && !videoCall && !reminders && !calendarReminders;
     }
     /// Whether the times change, which moves the event.
     [[nodiscard]] bool movesTimes() const { return start || end || allDay; }

@@ -41,6 +41,14 @@ void applyEdit(Event &occurrence, const Event &edited, const EventEdit &edit)
     }
     if (edit.videoCall && !*edit.videoCall)
         occurrence.conferenceUrl.clear();
+    if (edit.calendarReminders) {
+        // The calendar's own come back with the next sync; till then, Callie's default.
+        occurrence.remindersKnown = false;
+        occurrence.reminders.clear();
+    } else if (edit.reminders) {
+        occurrence.remindersKnown = true;
+        occurrence.reminders = *edit.reminders;
+    }
 
     if (edit.movesTimes()) {
         const QDateTime start = edit.start.value_or(edited.start);

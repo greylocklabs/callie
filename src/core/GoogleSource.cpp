@@ -111,6 +111,16 @@ std::optional<EditFields> editFields(const Event &event, const EventEdit &edit,
         fields.insert(u"location"_s, *edit.location);
     if (edit.description)
         fields.insert(u"description"_s, *edit.description);
+    // On-screen reminders, Callie's kind; the calendar's own when asked for.
+    if (edit.calendarReminders) {
+        fields.insert(u"reminders"_s, QJsonObject{{u"useDefault"_s, true}});
+    } else if (edit.reminders) {
+        QJsonArray overrides;
+        for (int minutes : *edit.reminders)
+            overrides.append(QJsonObject{{u"method"_s, u"popup"_s}, {u"minutes"_s, minutes}});
+        fields.insert(u"reminders"_s,
+                      QJsonObject{{u"useDefault"_s, false}, {u"overrides"_s, overrides}});
+    }
 
     if (edit.movesTimes()) {
         const bool allDay = edit.allDay.value_or(event.allDay);

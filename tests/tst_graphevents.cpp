@@ -42,6 +42,7 @@ private Q_SLOTS:
     void repeatsGoToOutlookAndBack();
     void repeatsOutlookCannotHoldAreRefused();
     void fieldsAreWhatGraphTakes();
+    void remindersGoBothWays();
 };
 
 void TestGraphEvents::zonesAreReadByWindowsOrIanaName()
@@ -210,6 +211,67 @@ END:VCALENDAR
     QCOMPARE(attendees.at(1)[u"type"].toString(), u"optional"_s);
     QCOMPARE(attendees.at(2)[u"type"].toString(), u"resource"_s);
     QVERIFY(!fields->contains(u"recurrence"_s));
+}
+
+void TestGraphEvents::remindersGoBothWays()
+{
+    const auto read = [](bool on, int minutes) {
+        graph::Series series;
+        series.event = QJsonDocument::fromJson(
+                           u"{\"id\":\"d1\",\"iCalUId\":\"dentist\",\"subject\":\"Dentist\","
+                           "\"start\":{\"dateTime\":\"2026-10-06T13:00:00\",\"timeZone\":\"UTC\"},"
+                           "\"end\":{\"dateTime\":\"2026-10-06T14:00:00\",\"timeZone\":\"UTC\"},"
+                           "\"isAllDay\":false,\"showAs\":\"busy\",\"isReminderOn\":%1,"
+                           "\"reminderMinutesBeforeStart\":%2}"_s.arg(on ? u"true"_s : u"false"_s)
+                               .arg(minutes)
+                               .toUtf8())
+                           .object();
+        return ics::parse(ics::write(graph::toIcs(series)));
+    };
+    const ics::Calendar calendar{.id = u"outlook"_s, .color = QColor(), .writable = true};
+    const QDateTime day(QDate(2026, 10, 6), QTime(0, 0), QTimeZone::UTC);
+
+    // Outlook's reminder is Callie's, and goes back as it came.
+    const ics::Group on = read(true, 15);
+    const Event dentist = ics::expand(on, calendar, day, day.addDays(1), QTimeZone::UTC).value(0);
+    QVERIFY(dentist.remindersKnown);
+    QCOMPARE(dentist.reminders, QList<int>{15});
+    QString error;
+    auto fields = graph::fieldsFor(*on.first(), &error);
+    QVERIFY(fields);
+    QVERIFY((*fields)[u"isReminderOn"].toBool());
+    QCOMPARE((*fields)[u"reminderMinutesBeforeStart"].toInt(), 15);
+
+    // One turned off is known to be off, and an edit says so.
+    const ics::Group off = read(false, 15);
+    QVERIFY(ics::expand(off, calendar, day, day.addDays(1), QTimeZone::UTC)
+                .value(0)
+                .reminders.isEmpty());
+    fields = graph::fieldsFor(*off.first(), &error);
+    QVERIFY(fields && (*fields).contains(u"isReminderOn") && !(*fields)[u"isReminderOn"].toBool());
+
+    // Changed here to two, Outlook keeps the first.
+    EventEdit edit;
+    edit.reminders = QList<int>{10, 60};
+    const auto changed = ics::update(on, dentist, edit, EditScope::ThisEvent, {}, &error);
+    QVERIFY2(changed, qPrintable(error));
+    fields = graph::fieldsFor(*changed->group.first(), &error);
+    QCOMPARE((*fields)[u"reminderMinutesBeforeStart"].toInt(), 10);
+
+    // A new event with none of its own leaves Outlook's default alone.
+    const ics::Group made = ics::parse(R"(BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//t//EN
+BEGIN:VEVENT
+UID:new
+DTSTART:20261006T130000Z
+DTEND:20261006T140000Z
+SUMMARY:New
+END:VEVENT
+END:VCALENDAR
+)");
+    fields = graph::fieldsFor(*made.first(), &error);
+    QVERIFY(fields && !(*fields).contains(u"isReminderOn"));
 }
 
 QTEST_GUILESS_MAIN(TestGraphEvents)

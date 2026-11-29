@@ -14,6 +14,9 @@ namespace callie::graph {
 
 namespace {
 
+/// Marks an event whose reminder Outlook told, so an edit sends it even when it is off.
+const QByteArray kRemindersProperty = QByteArrayLiteral("X-CALLIE-OUTLOOK-REMINDER");
+
 using KEvent = KCalendarCore::Event;
 
 // Graph's day names, Monday first as KCalendarCore counts them.
@@ -97,6 +100,15 @@ KEvent::Ptr eventFrom(const QJsonObject &json, const QString &uid, const QTimeZo
         else if (type == u"resource")
             attendee.setCuType(KCalendarCore::Attendee::Resource);
         event->addAttendee(attendee);
+    }
+    // Outlook keeps one reminder, on or off; known either way, so an edit can say which.
+    event->setNonKDECustomProperty(kRemindersProperty, u"known"_s);
+    if (json[u"isReminderOn"].toBool()) {
+        const KCalendarCore::Alarm::Ptr alarm = event->newAlarm();
+        alarm->setDisplayAlarm(event->summary());
+        alarm->setStartOffset(
+            KCalendarCore::Duration(-qint64(json[u"reminderMinutesBeforeStart"].toInt()) * 60));
+        alarm->setEnabled(true);
     }
     const QString joinUrl = json[u"onlineMeeting"][u"joinUrl"].toString();
     if (!joinUrl.isEmpty())
@@ -394,6 +406,19 @@ std::optional<QJsonObject> fieldsFor(const KCalendarCore::Event &event, QString 
                                                                  {u"name"_s, attendee.name()}}}};
     }
     fields.insert(u"attendees"_s, attendees);
+    // Only what Outlook said, or a reminder set here: a new event without one keeps Outlook's
+    // own default.
+    QList<int> reminders;
+    for (const KCalendarCore::Alarm::Ptr &alarm : event.alarms()) {
+        if (alarm->enabled() && alarm->hasStartOffset() && alarm->startOffset().asSeconds() <= 0)
+            reminders.append(int(-alarm->startOffset().asSeconds() / 60));
+    }
+    if (!reminders.isEmpty() || !event.nonKDECustomProperty(kRemindersProperty).isEmpty()) {
+        fields.insert(u"isReminderOn"_s, !reminders.isEmpty());
+        // Outlook keeps only one: the first.
+        if (!reminders.isEmpty())
+            fields.insert(u"reminderMinutesBeforeStart"_s, reminders.first());
+    }
     if (event.recurs() && !event.hasRecurrenceId()) {
         const auto recurrence = recurrenceFor(event, error);
         if (!recurrence)

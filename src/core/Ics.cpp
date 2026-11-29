@@ -598,6 +598,20 @@ bool applyDetails(KEvent &event, const EventEdit &edit, QString *error)
         setGuests(event, *edit.guests);
     if (edit.optionalGuests)
         setOptional(event, *edit.optionalGuests);
+    if (edit.reminders) {
+        // Callie's reminders are alarms that show; others, such as an email, stay.
+        for (const KCalendarCore::Alarm::Ptr &alarm : event.alarms()) {
+            if (alarm->type() == KCalendarCore::Alarm::Display ||
+                alarm->type() == KCalendarCore::Alarm::Invalid)
+                event.removeAlarm(alarm);
+        }
+        for (int minutes : *edit.reminders) {
+            const KCalendarCore::Alarm::Ptr alarm = event.newAlarm();
+            alarm->setDisplayAlarm(event.summary());
+            alarm->setStartOffset(KCalendarCore::Duration(-qint64(minutes) * 60));
+            alarm->setEnabled(true);
+        }
+    }
     return true;
 }
 

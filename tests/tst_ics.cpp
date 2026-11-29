@@ -20,6 +20,7 @@ private Q_SLOTS:
     void seriesSkipExceptionsAndTakeChanges();
     void guestsRemindersAndCalls();
     void optionalGuestsAreAParticipantRole();
+    void remindersAreAlarms();
     void writesWhatItReads();
     void removesOneOrAll();
     void movesOneOrAll();
@@ -182,6 +183,50 @@ END:VEVENT
     QCOMPARE(review.reminders, QList<int>{10});
     QVERIFY(review.remindersKnown);
     QCOMPARE(review.conferenceUrl, QUrl(u"https://meet.example.com/abc"_s));
+}
+
+void TestIcs::remindersAreAlarms()
+{
+    const ics::Group events = ics::parse(calendar(R"(BEGIN:VEVENT
+UID:dentist
+DTSTART:20261006T130000Z
+DTEND:20261006T140000Z
+SUMMARY:Dentist
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Dentist
+TRIGGER:-PT10M
+END:VALARM
+BEGIN:VALARM
+ACTION:EMAIL
+SUMMARY:Dentist
+DESCRIPTION:Dentist
+ATTENDEE:mailto:me@example.com
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+)"));
+    const Event dentist = week(events).value(0);
+    QCOMPARE(dentist.reminders, (QList<int>{10, 1440}));
+
+    // Callie's own, those that show, are replaced; an email the file asks for stays.
+    EventEdit edit;
+    edit.reminders = QList<int>{5, 60};
+    QString error;
+    auto changed = ics::update(events, dentist, edit, EditScope::ThisEvent, {}, &error);
+    QVERIFY2(changed, qPrintable(error));
+    const QByteArray written = ics::write(changed->group);
+    QVERIFY(written.contains("TRIGGER:-PT5M"));
+    QVERIFY(written.contains("TRIGGER:-PT1H"));
+    QVERIFY(!written.contains("TRIGGER:-PT10M"));
+    QVERIFY(written.contains("ACTION:EMAIL"));
+    QCOMPARE(week(ics::parse(written)).value(0).reminders, (QList<int>{1440, 5, 60}));
+
+    // None leaves no alarm that shows, so none comes.
+    edit.reminders = QList<int>{};
+    changed = ics::update(events, dentist, edit, EditScope::ThisEvent, {}, &error);
+    QVERIFY2(changed, qPrintable(error));
+    QVERIFY(!ics::write(changed->group).contains("ACTION:DISPLAY"));
 }
 
 void TestIcs::optionalGuestsAreAParticipantRole()
