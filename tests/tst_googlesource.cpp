@@ -780,6 +780,32 @@ void TestGoogleSource::optionalGuestsGoToGoogle()
                        [&error](const QString &e) { error = e; });
     QVERIFY(error.contains(u"guests"_s));
     QCOMPARE(harness.apiServer.requests.size(), sent);
+
+    // Reminders that show, as Callie's are; or the calendar's own again.
+    EventEdit remind;
+    remind.reminders = QList<int>{5, 60};
+    source.updateEvent(review, remind, EditScope::ThisEvent,
+                       [&error](const QString &e) { error = e; });
+    QTRY_COMPARE_WITH_TIMEOUT(error, QString(), 5000);
+    QJsonObject reminders = QJsonDocument::fromJson(harness.apiServer.requests.last().body)
+                                .object()[u"reminders"]
+                                .toObject();
+    QVERIFY(!reminders[u"useDefault"].toBool());
+    const QJsonArray overrides = reminders[u"overrides"].toArray();
+    QCOMPARE(overrides.size(), 2);
+    QCOMPARE(overrides.at(0)[u"method"].toString(), u"popup"_s);
+    QCOMPARE(overrides.at(1)[u"minutes"].toInt(), 60);
+    EventEdit own;
+    own.calendarReminders = true;
+    own.reminders = QList<int>{10};
+    error = u"unset"_s;
+    source.updateEvent(review, own, EditScope::ThisEvent,
+                       [&error](const QString &e) { error = e; });
+    QTRY_COMPARE_WITH_TIMEOUT(error, QString(), 5000);
+    reminders = QJsonDocument::fromJson(harness.apiServer.requests.last().body)
+                    .object()[u"reminders"]
+                    .toObject();
+    QCOMPARE(reminders, (QJsonObject{{u"useDefault"_s, true}}));
 }
 
 void TestGoogleSource::aMoveWithinTheAccountIsGooglesOwn()

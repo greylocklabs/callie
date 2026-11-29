@@ -430,6 +430,7 @@ void TestQueuedSource::editsShowAtOnceAndSurviveARestart()
         edit.start = at(13);
         edit.end = at(14, 30);
         edit.optionalGuests = QStringList{u"pat@example.com"_s};
+        edit.reminders = QList<int>{5, 60};
         QSignalSpy made(source.get(), &CalendarSource::changeMade);
         source->updateEvent(makeEvent(u"lunch"_s, 12), edit, EditScope::ThisEvent,
                             [](const QString &) {});
@@ -443,6 +444,8 @@ void TestQueuedSource::editsShowAtOnceAndSurviveARestart()
     QCOMPARE(*change.edit.summary, u"Lunch with Alex"_s);
     QCOMPARE(*change.edit.end, at(14, 30));
     QCOMPARE(*change.edit.optionalGuests, QStringList{u"pat@example.com"_s});
+    QCOMPARE(*change.edit.reminders, (QList<int>{5, 60}));
+    QVERIFY(!change.edit.calendarReminders);
     QVERIFY(!change.edit.location);
     QVERIFY(!change.edit.guests);
     m_online = true;

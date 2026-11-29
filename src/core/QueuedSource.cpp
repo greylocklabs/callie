@@ -115,6 +115,14 @@ QJsonObject editJson(const EventEdit &edit)
         json.insert(u"optionalGuests"_s, QJsonArray::fromStringList(*edit.optionalGuests));
     if (edit.videoCall)
         json.insert(u"videoCall"_s, *edit.videoCall);
+    if (edit.reminders) {
+        QJsonArray minutes;
+        for (int each : *edit.reminders)
+            minutes.append(each);
+        json.insert(u"reminders"_s, minutes);
+    }
+    if (edit.calendarReminders)
+        json.insert(u"calendarReminders"_s, true);
     return json;
 }
 
@@ -147,6 +155,13 @@ EventEdit editFrom(const QJsonObject &json)
         edit.optionalGuests = strings(json[u"optionalGuests"]);
     if (json.contains(u"videoCall"))
         edit.videoCall = json[u"videoCall"].toBool();
+    if (json.contains(u"reminders")) {
+        QList<int> minutes;
+        for (const QJsonValue &each : json[u"reminders"].toArray())
+            minutes.append(each.toInt());
+        edit.reminders = minutes;
+    }
+    edit.calendarReminders = json[u"calendarReminders"].toBool();
     return edit;
 }
 

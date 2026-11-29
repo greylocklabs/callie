@@ -16,6 +16,7 @@ private Q_SLOTS:
     void allDayKeepsItsDays();
     void guestsKeepTheirAnswers();
     void optionalGuestsAreMarked();
+    void remindersAreSet();
 };
 
 namespace {
@@ -120,6 +121,26 @@ void TestApplyEdit::optionalGuestsAreMarked()
     QVERIFY(!e.guests.at(1).optional);
     QVERIFY(e.guests.at(2).optional);
     QVERIFY(!e.guests.at(3).optional);
+}
+
+void TestApplyEdit::remindersAreSet()
+{
+    Event e = occurrence(u"a"_s, 6, 10);
+    EventEdit set;
+    set.reminders = QList<int>{5, 60};
+    applyEdit(e, e, set);
+    QVERIFY(e.remindersKnown);
+    QCOMPARE(e.reminders, (QList<int>{5, 60}));
+    // None at all is known too.
+    set.reminders = QList<int>{};
+    applyEdit(e, e, set);
+    QVERIFY(e.remindersKnown && e.reminders.isEmpty());
+    // The calendar's own are not known here till it says, so Callie's default stands in.
+    EventEdit own;
+    own.calendarReminders = true;
+    own.reminders = QList<int>{10};
+    applyEdit(e, e, own);
+    QVERIFY(!e.remindersKnown);
 }
 
 QTEST_GUILESS_MAIN(TestApplyEdit)
