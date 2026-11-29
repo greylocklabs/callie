@@ -611,6 +611,7 @@ bool applyDetails(KEvent &event, const EventEdit &edit, QString *error)
             alarm->setStartOffset(KCalendarCore::Duration(-qint64(minutes) * 60));
             alarm->setEnabled(true);
         }
+        event.setNonKDECustomProperty(kRemindersProperty, u"known"_s);
     }
     return true;
 }

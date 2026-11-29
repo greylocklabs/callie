@@ -22,6 +22,8 @@ namespace {
 
 const QString kStateFile = u".callie-graph.json"_s;
 const QString kAccountFile = u".callie-account.json"_s;
+/// Raised when Callie reads more of each event, so events kept by an older Callie are read again.
+constexpr int kFieldsVersion = 1;
 /// Outlook's versions of the files, beside them, to tell what changed here.
 const QString kCopies = u".callie-graph"_s;
 const QString kFields =
@@ -1023,9 +1025,11 @@ MicrosoftSource::State MicrosoftSource::readState(const QString &folder)
     state.writable = json[u"writable"].toBool(true);
     state.meetings = json[u"meetings"].toString();
     const QJsonObject files = json[u"files"].toObject();
+    const bool current = json[u"fields"].toInt() >= kFieldsVersion;
     for (auto it = files.begin(); it != files.end(); ++it) {
         const QJsonObject file = it->toObject();
-        state.files.insert(it.key(), {file[u"id"].toString(), file[u"changeKey"].toString(),
+        state.files.insert(it.key(), {file[u"id"].toString(),
+                                      current ? file[u"changeKey"].toString() : QString(),
                                       file[u"organizer"].toBool(true)});
     }
     const QJsonObject pending = json[u"pending"].toObject();
@@ -1056,7 +1060,8 @@ void MicrosoftSource::writeState(const QString &folder, const State &state)
                {u"pending"_s, pending},
                {u"teams"_s,
                 QJsonArray::fromStringList(QStringList(state.teams.cbegin(), state.teams.cend()))},
-               {u"seq"_s, state.seq}});
+               {u"seq"_s, state.seq},
+               {u"fields"_s, kFieldsVersion}});
 }
 
 MicrosoftSource::AccountState MicrosoftSource::readAccount(const QString &path)

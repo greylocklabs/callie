@@ -272,6 +272,15 @@ END:VCALENDAR
 )");
     fields = graph::fieldsFor(*made.first(), &error);
     QVERIFY(fields && !(*fields).contains(u"isReminderOn"));
+
+    // Its reminders taken away here, Outlook is told to turn its own off.
+    const Event fresh = ics::expand(made, calendar, day, day.addDays(1), QTimeZone::UTC).value(0);
+    EventEdit none;
+    none.reminders = QList<int>{};
+    const auto cleared = ics::update(made, fresh, none, EditScope::ThisEvent, {}, &error);
+    QVERIFY2(cleared, qPrintable(error));
+    fields = graph::fieldsFor(*cleared->group.first(), &error);
+    QVERIFY(fields && (*fields).contains(u"isReminderOn") && !(*fields)[u"isReminderOn"].toBool());
 }
 
 QTEST_GUILESS_MAIN(TestGraphEvents)

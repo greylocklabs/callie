@@ -5,6 +5,9 @@
 #include "callie/MicrosoftTokenProvider.h"
 
 #include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -31,6 +34,7 @@ private Q_SLOTS:
     void theAccountIsKnownApartFromGoogle();
     void forgettingDuringASyncLeavesNothingBehind();
     void occurrencesAreFoundInTheirSeriesZone();
+    void eventsKeptBeforeRemindersAreReadAgain();
 
 private:
     void sync();
@@ -460,6 +464,29 @@ void TestMicrosoftSource::occurrencesAreFoundInTheirSeriesZone()
     QVERIFY(called("DELETE", u"me/events/"_s + away + u"_20261008T000000"_s));
     QVERIFY(m_graph->items[away].cancelled.contains(u"2026-10-08"_s));
     QVERIFY(m_source->waitingChanges().isEmpty());
+}
+
+void TestMicrosoftSource::eventsKeptBeforeRemindersAreReadAgain()
+{
+    sync();
+    // A Callie that did not ask for reminders kept Lunch without one, and Outlook's copy is the
+    // same since, so its changeKey still matches.
+    m_graph->items[m_lunch].event.insert(u"isReminderOn"_s, true);
+    m_graph->items[m_lunch].event.insert(u"reminderMinutesBeforeStart"_s, 15);
+    QDirIterator states(m_dir->path(), {u".callie-graph.json"_s}, QDir::Files | QDir::Hidden,
+                        QDirIterator::Subdirectories);
+    QVERIFY(states.hasNext());
+    QFile file(states.next());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    state.remove(u"fields"_s);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(state).toJson());
+    file.close();
+
+    sync();
+    QCOMPARE(find(u"Lunch"_s).reminders, QList<int>{15});
 }
 
 void TestMicrosoftSource::theAccountIsKnownApartFromGoogle()
