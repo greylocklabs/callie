@@ -19,6 +19,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - Outlook and Microsoft 365 events remind as Outlook has them set, rather than never.
 - The terminal calendar's month and week keep the days' names at the top as they scroll, in a
   terminal too short to show them whole.
+- `callie agenda` and `callie search` show times in the clock Settings chooses, 12 or 24 hour, as
+  `callie next` and the app do, rather than always in 24 hours.
 
 ## 0.7.7 - 2026-11-27
 
