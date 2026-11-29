@@ -462,6 +462,13 @@ QVariant EventModel::data(const QModelIndex &index, int role) const
     case ResponseRole: return e.responseStatus;
     case AttendeesRole: return e.attendees;
     case ZoneRole: return e.zone;
+    case RemindersRole: {
+        QVariantList minutes;
+        for (int each : e.reminders)
+            minutes.append(each);
+        return minutes;
+    }
+    case RemindersKnownRole: return e.remindersKnown;
     case RecurrenceRole: return e.recurrence;
     case GuestsRole: {
         QVariantList guests;
@@ -519,6 +526,8 @@ QHash<int, QByteArray> EventModel::roleNames() const
         {AttendeesRole, "attendees"},
         {GuestsRole, "guests"},
         {ZoneRole, "zone"},
+        {RemindersRole, "reminders"},
+        {RemindersKnownRole, "remindersKnown"},
         {RecurrenceRole, "recurrence"},
         {CanEditRole, "canEdit"},
         {CanRespondRole, "canRespond"},

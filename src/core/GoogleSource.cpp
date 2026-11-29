@@ -48,6 +48,7 @@ QList<CalendarInfo> readCalendars(GoogleCache &cache, const QList<Account> &acco
                 .videoCalls = true,
                 .videoCallService = u"meet"_s,
                 .invites = true,
+                .reminderLimit = 5,
             });
         }
     }

@@ -222,6 +222,17 @@ void TestEventActions::changesBecomeAnEdit()
     QCOMPARE(*edit.optionalGuests, QStringList{u"a@x.com"_s});
     QVERIFY(!*edit.videoCall);
     QVERIFY(!edit.location && !edit.end && !edit.recurrence);
+    QVERIFY(!edit.reminders && !edit.calendarReminders);
+
+    // Reminders as the form has them, or the calendar's own, with Callie's default for the rest.
+    QCOMPARE(*EventActions::toEdit({{u"reminders"_s, QVariantList{10, 60}}}).reminders,
+             (QList<int>{10, 60}));
+    const EventEdit own = EventActions::toEdit({{u"calendarReminders"_s, true}});
+    QVERIFY(own.calendarReminders);
+    QVERIFY(own.reminders);
+    QCOMPARE(EventActions::reminderLabel(60), u"1 hour before"_s);
+    QCOMPARE(EventActions::reminderLabel(2880), u"2 days before"_s);
+    QCOMPARE(EventActions::reminderLabel(0), u"At the start"_s);
 }
 
 void TestEventActions::allDayKeepsItsDays()

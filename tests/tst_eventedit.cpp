@@ -142,6 +142,7 @@ private Q_SLOTS:
     void newerReleaseIsOffered();
     void guestsComeFromSuggestions();
     void guestsCanBeMadeOptional();
+    void remindersAreSetInMoreOptions();
     void aSeriesMovesToAnotherCalendar();
     void theCallSwitchOffersZoomOnceChosen();
     void placesComeFromSuggestions();
@@ -738,6 +739,45 @@ void TestEventEdit::guestsCanBeMadeOptional()
     const QVariantMap c = changes.toMap();
     QCOMPARE(c.value(u"optionalGuests"_s).toStringList(), QStringList{u"priya@example.com"_s});
     QVERIFY(!c.contains(u"guests"_s));
+}
+
+void TestEventEdit::remindersAreSetInMoreOptions()
+{
+    // The sample says nothing of its reminders, so its calendar's own stand.
+    QQuickItem *form = openEditor(u"Dentist"_s);
+    QVERIFY(form);
+    QVERIFY(form->property("remindersDefault").toBool());
+    form->setProperty("moreOptions", true);
+    const auto changes = [form] {
+        QVariant result;
+        QMetaObject::invokeMethod(form, "changes", Q_RETURN_ARG(QVariant, result),
+                                  Q_ARG(QVariant, u"this"_s));
+        return result.toMap();
+    };
+    QVERIFY(!changes().contains(u"reminders"_s));
+
+    // Picked from the menu, in order, they are the event's own.
+    auto *add = form->findChild<QQuickItem *>(u"addReminder"_s);
+    QVERIFY(add);
+    QMetaObject::invokeMethod(add, "activated", Q_ARG(QVariant, 60));
+    QMetaObject::invokeMethod(add, "activated", Q_ARG(QVariant, 10));
+    QVERIFY(!form->property("remindersDefault").toBool());
+    QCOMPARE(changes().value(u"reminders"_s).toList(), (QVariantList{10, 60}));
+
+    // Clicked, one comes off.
+    QQuickItem *hour = nullptr;
+    QTRY_VERIFY(
+        (hour = find(m_window->contentItem(), "StickerButton", "text", u"1 hour before"_s)));
+    // The form runs past the test's window, so the button is pressed as a click would.
+    QMetaObject::invokeMethod(hour, "clicked");
+    QTRY_COMPARE(changes().value(u"reminders"_s).toList(), QVariantList{10});
+
+    // Default goes back to the calendar's own, which is no change here.
+    auto *standard = form->findChild<QQuickItem *>(u"defaultReminders"_s);
+    QVERIFY(standard);
+    QMetaObject::invokeMethod(standard, "clicked");
+    QTRY_VERIFY(form->property("remindersDefault").toBool());
+    QVERIFY(!changes().contains(u"reminders"_s) && !changes().contains(u"calendarReminders"_s));
 }
 
 void TestEventEdit::aSeriesMovesToAnotherCalendar()

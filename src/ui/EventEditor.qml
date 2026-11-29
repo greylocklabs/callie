@@ -42,6 +42,12 @@ Column {
     /// The guests who need not come.
     property var optionalGuests: []
     property bool videoCall
+    /// Minutes before the start to remind, when `remindersDefault` is off.
+    property var reminders: []
+    /// The calendar's own reminders, or Callie's default where it has none.
+    property bool remindersDefault: true
+    /// The reminders the Add menu offers, in minutes.
+    readonly property var reminderChoices: [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
     /// The calendar the event is to be in; another one moves it, whole series and all.
     property string calendar
     /// The calendars it can move to, read whenever an event is opened.
@@ -103,6 +109,8 @@ Column {
         const zoomInWhere = zoomCalls && root.actions.hasZoomMeeting(e.location || "")
         hadCall = (e.conferenceUrl || "").toString() !== "" || zoomInWhere
         videoCall = hadCall
+        remindersDefault = e.remindersKnown !== true
+        reminders = remindersDefault ? [] : (e.reminders || []).slice()
         moreOptions = false
         asking = false
         root.actions.clearError()
@@ -179,6 +187,12 @@ Column {
             c.optionalGuests = optional
         if (videoCall !== hadCall)
             c.videoCall = videoCall
+        const hadDefault = event.remindersKnown !== true
+        if (remindersDefault && !hadDefault)
+            c.calendarReminders = true
+        else if (!remindersDefault && (hadDefault || JSON.stringify(reminders) !== JSON.stringify(
+                                           event.reminders || [])))
+            c.reminders = reminders
         if (calendar !== (event.calendarId || ""))
             c.calendarId = calendar
         return c
@@ -703,6 +717,93 @@ Column {
         ZonePicker {
             zoneId: root.zone
             onPicked: id => root.zone = id
+        }
+    }
+    // The calendar's own reminders, or those set here, each taken off with a click.
+    Column {
+        visible: root.moreOptions
+        width: parent.width
+        spacing: Theme.space2
+
+        Row {
+            spacing: Theme.space3
+
+            Text {
+                id: remindersLabel
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Reminders")
+                color: Theme.textFaint
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textSm
+                font.weight: Theme.weightHeavy
+            }
+            PillButton {
+                objectName: "defaultReminders"
+                anchors.verticalCenter: parent.verticalCenter
+                label: qsTr("Default")
+                tip: qsTr("The calendar's own reminders, or Callie's where it has none")
+                selected: root.remindersDefault
+                onClicked: {
+                    root.remindersDefault = true
+                    root.reminders = []
+                }
+            }
+            Dropdown {
+                objectName: "addReminder"
+                minimumWidth: 0
+                maximumWidth: root.width - remindersLabel.width - 2 * parent.spacing - 120
+                model: [
+                    {
+                        "id": -1,
+                        "name": qsTr("Add a reminder")
+                    }
+                ].concat(root.reminderChoices.filter(m => root.reminders.indexOf(m) < 0).map(m => ({
+                    "id": m,
+                    "name": root.actions.reminderLabel(m)
+                })))
+                currentValue: -1
+                Accessible.name: qsTr("Add a reminder")
+                onActivated: value => {
+                    if (value < 0)
+                        return
+                    root.remindersDefault = false
+                    root.reminders = root.reminders.concat([value]).sort((a, b) => a - b)
+                }
+            }
+        }
+        Flow {
+            visible: !root.remindersDefault
+            width: parent.width
+            spacing: Theme.space2
+
+            Text {
+                visible: root.reminders.length === 0
+                text: qsTr("None")
+                color: Theme.textMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.textSm
+            }
+            Repeater {
+                model: root.reminders
+
+                StickerButton {
+                    required property int modelData
+                    text: root.actions.reminderLabel(modelData)
+                    glyph: "close"
+                    tip: qsTr("Take this reminder off")
+                    onClicked: root.reminders = root.reminders.filter(m => m !== modelData)
+                }
+            }
+        }
+        Text {
+            visible: !root.remindersDefault && root.reminders.length > 1 && root.actions.reminderLimit(
+                         root.calendar) === 1
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: qsTr("Outlook keeps only the first.")
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.textSm
         }
     }
     Row {

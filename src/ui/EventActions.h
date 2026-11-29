@@ -93,6 +93,10 @@ public:
     Q_INVOKABLE bool canAddCall(const QString &calendarId) const;
     /// The service a call added in the calendar is made on: "meet" or "teams".
     Q_INVOKABLE QString callServiceFor(const QString &calendarId) const;
+    /// How many reminders an event in the calendar keeps; 0 for any number.
+    Q_INVOKABLE int reminderLimit(const QString &calendarId) const;
+    /// A reminder's minutes before an event, in words: "10 minutes before".
+    Q_INVOKABLE static QString reminderLabel(int minutes);
     /// Whether `text` holds a link that Join would open as a call.
     Q_INVOKABLE static bool hasCallLink(const QString &text);
     /// The website an event's web page is on: "google" or "outlook". Empty for any other

@@ -56,6 +56,8 @@ public:
         AttendeesRole,
         GuestsRole,
         ZoneRole,
+        RemindersRole,
+        RemindersKnownRole,
         RecurrenceRole,
         CanEditRole,
         CanRespondRole,
