@@ -406,7 +406,8 @@ std::optional<QList<int>> remindersOf(const QString &text)
     const QString trimmed = text.trimmed().toLower();
     if (trimmed == u"none")
         return QList<int>{};
-    static const QRegularExpression each(u"^(\\d+)\\s*([mhdw]?)$"_s);
+    // Nine digits at most, so a week's worth of them still fits in 64 bits.
+    static const QRegularExpression each(u"^(\\d{1,9})\\s*([mhdw]?)$"_s);
     QList<int> minutes;
     for (const QString &part :
          trimmed.split(QRegularExpression(u"[,\\s]+(?=\\d)"_s), Qt::SkipEmptyParts)) {
@@ -414,11 +415,12 @@ std::optional<QList<int>> remindersOf(const QString &text)
         if (!match.hasMatch())
             return std::nullopt;
         const QString unit = match.captured(2);
-        const int scale = unit == u"h"   ? 60
-                          : unit == u"d" ? 24 * 60
-                          : unit == u"w" ? 7 * 24 * 60
-                                         : 1;
-        minutes.append(match.captured(1).toInt() * scale);
+        const qint64 scale = unit == u"h"   ? 60
+                             : unit == u"d" ? 24 * 60
+                             : unit == u"w" ? 7 * 24 * 60
+                                            : 1;
+        const qint64 total = match.captured(1).toLongLong() * scale;
+        minutes.append(int(std::min<qint64>(total, std::numeric_limits<int>::max())));
     }
     if (minutes.isEmpty())
         return std::nullopt;
@@ -527,8 +529,10 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
         // they were given, else as the event's own zone shows them.
         const QTimeZone own(event.zone.toUtf8());
         const QTimeZone was = own.isValid() ? own : m_zone;
-        const QDateTime start = edit.start ? *edit.start : event.start.toTimeZone(was);
-        const QDateTime end = edit.end ? *edit.end : event.end.toTimeZone(was);
+        const bool startTyped = options.start || (event.allDay && edit.start);
+        const bool endTyped = options.end || startTyped;
+        const QDateTime start = startTyped ? *edit.start : event.start.toTimeZone(was);
+        const QDateTime end = endTyped ? *edit.end : event.end.toTimeZone(was);
         edit.start = QDateTime(start.date(), start.time(), zone);
         edit.end = QDateTime(end.date(), end.time(), zone);
         edit.allDay = false;
