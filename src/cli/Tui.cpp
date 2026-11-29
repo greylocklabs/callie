@@ -161,13 +161,17 @@ Element weekView(const TuiState &state, const Look &look)
     using namespace ftxui;
     // Seven equal columns, whatever their events hold, between six rules and the margins.
     const int column = std::max(4, (look.width - 2 - 6) / 7);
+    Elements names;
     Elements columns;
     for (int d = 0; d < 7; ++d) {
         const QDate day = state.rangeStart().addDays(d);
         const bool today = day == state.today();
+        names.push_back(label(QLocale().toString(day, u"ddd d"_s)) | bold |
+                        color(rgb(today ? look.c.accent : look.c.textMuted)) |
+                        size(WIDTH, EQUAL, column));
+        if (d < 6)
+            names.push_back(text(" "));
         Elements cells;
-        cells.push_back(label(QLocale().toString(day, u"ddd d"_s)) | bold |
-                        color(rgb(today ? look.c.accent : look.c.textMuted)));
         for (int i = 0; i < state.events().size(); ++i) {
             const Event &event = state.events().at(i);
             if (state.dayOf(event) != day)
@@ -184,7 +188,8 @@ Element weekView(const TuiState &state, const Look &look)
         if (d < 6)
             columns.push_back(separatorLight() | color(rgb(look.c.hairline)));
     }
-    return hbox(std::move(columns));
+    // The days' names stay at the top as their events scroll under them.
+    return vbox({hbox(std::move(names)), hbox(std::move(columns)) | yframe | flex});
 }
 
 /// The day, or the week's days side by side, as half hours from the earliest event or eight to
@@ -271,6 +276,9 @@ Element gridView(const TuiState &state, const Look &look)
     }
     lines.push_back(hbox(std::move(allDay)));
     lines.push_back(separatorLight() | color(rgb(look.c.hairline)));
+    // The days and their all-day events stay at the top as the hours scroll under them.
+    Element pinned = vbox(std::move(lines));
+    lines = {};
 
     const QDateTime now = state.now();
     for (int r = 0; r < rows; ++r) {
@@ -311,7 +319,7 @@ Element gridView(const TuiState &state, const Look &look)
         }
         lines.push_back(hbox(std::move(row)));
     }
-    return vbox(std::move(lines));
+    return vbox({std::move(pinned), vbox(std::move(lines)) | yframe | flex});
 }
 
 /// The month as weeks of days, each day with its first events and how many more it has.
@@ -330,7 +338,6 @@ Element monthView(const TuiState &state, const Look &look)
         if (d < 6)
             names.push_back(text(" "));
     }
-    weeks.push_back(hbox(std::move(names)));
     for (int w = 0; w < state.rangeDays() / 7; ++w) {
         weeks.push_back(separatorLight() | color(rgb(look.c.hairline)));
         Elements days;
@@ -368,7 +375,8 @@ Element monthView(const TuiState &state, const Look &look)
         }
         weeks.push_back(hbox(std::move(days)));
     }
-    return vbox(std::move(weeks));
+    // The weekday names stay at the top as the weeks scroll under them.
+    return vbox({hbox(std::move(names)), vbox(std::move(weeks)) | yframe | flex});
 }
 
 QString title(const TuiState &state)
@@ -689,8 +697,12 @@ Element render(const TuiState &state, const Look &look)
                    : state.view() == TuiState::View::Month  ? monthView(state, look)
                    : state.view() == TuiState::View::Agenda ? agendaView(state, look)
                                                             : dayView(state, look);
+    // The grid, the week and the month scroll under headings of their own; the rest scroll whole.
+    const bool headed = !editing && !details && !found &&
+                        (state.grid() || state.view() == TuiState::View::Week ||
+                         state.view() == TuiState::View::Month);
     Element page = vbox({header(state, look), separatorLight() | color(rgb(look.c.hairline)),
-                         body | yframe | flex, footer(state, look)});
+                         headed ? body | flex : body | yframe | flex, footer(state, look)});
     Element screen = hbox({text(" "), page | flex, text(" ")}) | color(rgb(look.c.text)) |
                      bgcolor(rgb(look.c.background));
     if (state.helpShown())

@@ -60,6 +60,7 @@ private Q_SLOTS:
     void daysAreTheSettingsZones();
     void syncStatusRedraws();
     void drawsInTheTheme();
+    void headingsStayAsTheViewScrolls();
     void detailsAnswerAndTakeBack();
     void decliningAHiddenOneClosesItsDetails();
     void deletingCanBeTakenBack();
@@ -313,6 +314,26 @@ void TestTui::drawsInTheTheme()
     drawn = renderTui(*m_state, *m_settings, palette, 110, 30);
     QVERIFY(drawn.contains(u"Keys"_s));
     QVERIFY(drawn.contains(u"Agenda view"_s));
+}
+
+void TestTui::headingsStayAsTheViewScrolls()
+{
+    const Palette palette = Palette::forTheme({});
+    // The month, too tall for a short terminal, scrolled to the last of its events.
+    m_state->press(u"Tab"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Month);
+    m_state->press(u"G"_s);
+    QString drawn = renderTui(*m_state, *m_settings, palette, 96, 14);
+    QVERIFY2(drawn.contains(u"Mon"_s) && drawn.contains(u"Sat"_s), qPrintable(drawn));
+    // The week's day names stay over their events in the same way.
+    m_state->press(u"Tab"_s);
+    m_state->press(u"Tab"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Week);
+    m_state->press(u"G"_s);
+    drawn = renderTui(*m_state, *m_settings, palette, 96, 10);
+    QVERIFY2(drawn.contains(u"Wed 7"_s), qPrintable(drawn));
 }
 
 bool TestTui::select(const QString &summary)
