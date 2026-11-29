@@ -14,9 +14,6 @@ namespace callie::graph {
 
 namespace {
 
-/// Marks an event whose reminder Outlook told, so an edit sends it even when it is off.
-const QByteArray kRemindersProperty = QByteArrayLiteral("X-CALLIE-OUTLOOK-REMINDER");
-
 using KEvent = KCalendarCore::Event;
 
 // Graph's day names, Monday first as KCalendarCore counts them.
@@ -102,7 +99,7 @@ KEvent::Ptr eventFrom(const QJsonObject &json, const QString &uid, const QTimeZo
         event->addAttendee(attendee);
     }
     // Outlook keeps one reminder, on or off; known either way, so an edit can say which.
-    event->setNonKDECustomProperty(kRemindersProperty, u"known"_s);
+    event->setNonKDECustomProperty(ics::kRemindersProperty, u"known"_s);
     if (json[u"isReminderOn"].toBool()) {
         const KCalendarCore::Alarm::Ptr alarm = event->newAlarm();
         alarm->setDisplayAlarm(event->summary());
@@ -413,7 +410,7 @@ std::optional<QJsonObject> fieldsFor(const KCalendarCore::Event &event, QString 
         if (alarm->enabled() && alarm->hasStartOffset() && alarm->startOffset().asSeconds() <= 0)
             reminders.append(int(-alarm->startOffset().asSeconds() / 60));
     }
-    if (!reminders.isEmpty() || !event.nonKDECustomProperty(kRemindersProperty).isEmpty()) {
+    if (!reminders.isEmpty() || !event.nonKDECustomProperty(ics::kRemindersProperty).isEmpty()) {
         fields.insert(u"isReminderOn"_s, !reminders.isEmpty());
         // Outlook keeps only one: the first.
         if (!reminders.isEmpty())

@@ -30,6 +30,9 @@ using Group = QList<KCalendarCore::Event::Ptr>;
 /// An event's page on its provider's website, kept on events from Microsoft, which
 /// Event::webUrl takes it from on calendars whose webLinks is set.
 inline const QByteArray kWebLinkProperty = QByteArrayLiteral("X-CALLIE-WEB-LINK");
+/// Marks an event whose alarms are all its reminders, as one Outlook told or one whose reminders
+/// were set here, so a provider that keeps its own default is told even when there are none.
+inline const QByteArray kRemindersProperty = QByteArrayLiteral("X-CALLIE-REMINDERS");
 
 /// The VEVENTs in iCalendar text, or empty with `error` set when it cannot
 /// be read. Other components, such as to-dos, are left out.
