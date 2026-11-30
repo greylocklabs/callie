@@ -42,6 +42,17 @@
   </categories>
 
   <releases>
+    <release version="0.7.8" date="2026-11-29">
+      <description>
+        <ul>
+          <li>Callie's text follows the text size the desktop sets, in GNOME or KDE, and Settings, Appearance has a Text size to make it larger or smaller on top, as in Jot.</li>
+          <li>An event's reminders can be set in the editor's More options, in the terminal calendar's form and with callie edit --remind 10m,1h (or none, or default); Outlook keeps only the first. Its time zone can be changed in the form and with callie edit --zone Europe/Berlin, which keeps its clock times in the new zone, as the editor does.</li>
+          <li>Outlook and Microsoft 365 events remind as Outlook has them set, rather than never.</li>
+          <li>The terminal calendar's month and week keep the days' names at the top as they scroll, in a terminal too short to show them whole.</li>
+          <li>callie agenda and callie search show times in the clock Settings chooses, 12 or 24 hour, as callie next and the app do, rather than always in 24 hours.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.7" date="2026-11-27">
       <description>
         <ul>
