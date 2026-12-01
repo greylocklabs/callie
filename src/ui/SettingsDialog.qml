@@ -915,6 +915,66 @@ Popup {
                 }
 
                 Section {
+                    title: qsTr("Terminal calendar")
+                    visible: root.tab === "keyboard"
+
+                    Row {
+                        spacing: Theme.space2
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Opens on")
+                            color: Theme.textFaint
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textSm
+                            font.weight: Theme.weightHeavy
+                        }
+                        Repeater {
+                            model: [
+                                {
+                                    "view": "day",
+                                    "label": qsTr("Day")
+                                },
+                                {
+                                    "view": "week",
+                                    "label": qsTr("Week")
+                                },
+                                {
+                                    "view": "month",
+                                    "label": qsTr("Month")
+                                },
+                                {
+                                    "view": "agenda",
+                                    "label": qsTr("Agenda")
+                                }
+                            ]
+
+                            PillButton {
+                                required property var modelData
+                                objectName: "terminalView_" + modelData.view
+                                label: modelData.label
+                                selected: Settings.terminalView === modelData.view
+                                onClicked: Settings.terminalView = modelData.view
+                            }
+                        }
+                    }
+                    Toggle {
+                        width: parent.width
+                        text: qsTr("Show days and weeks as an hour grid")
+                        checked: Settings.terminalGrid
+                        onToggled: Settings.terminalGrid = checked
+                    }
+                    Text {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: qsTr("For callie tui, or callie alone in a terminal.")
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSm
+                    }
+                }
+
+                Section {
                     title: qsTr("Working hours")
                     visible: root.tab === "week"
 

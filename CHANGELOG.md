@@ -5,6 +5,11 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 ## Unreleased
 
+### Added
+
+- The terminal calendar can open on the day, week, month or agenda: Settings, Keyboard, Terminal
+  calendar, beside its hour grid switch, or `terminal/view` in `settings.ini`.
+
 ### Fixed
 
 - In the terminal calendar, moving an event to another calendar keeps its form open on the event

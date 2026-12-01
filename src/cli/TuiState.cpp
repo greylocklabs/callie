@@ -67,6 +67,11 @@ TuiState::TuiState(CalendarSource &source, Settings &settings, Now now, QObject 
     : QObject(parent), m_source(&source), m_settings(settings), m_now(std::move(now))
 {
     m_day = today();
+    const QString view = m_settings.terminalView();
+    m_view = view == u"week"     ? View::Week
+             : view == u"month"  ? View::Month
+             : view == u"agenda" ? View::Agenda
+                                 : View::Day;
     connect(m_source, &CalendarSource::changed, this, &TuiState::reload);
     // A sync that finds nothing new, or fails, says so only here.
     connect(m_source, &CalendarSource::statusChanged, this, &TuiState::changed);

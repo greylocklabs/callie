@@ -18,6 +18,8 @@ const QString kTimeFormat = u"time/format"_s;
 const QString kTimeZone = u"time/zone"_s;
 const QString kShowDeclined = u"events/showDeclined"_s;
 const QString kTerminalGrid = u"terminal/timeGrid"_s;
+const QString kTerminalView = u"terminal/view"_s;
+const QStringList kTerminalViews = {u"day"_s, u"week"_s, u"month"_s, u"agenda"_s};
 const QString kDimPast = u"events/dimPast"_s;
 const QString kWidenToday = u"week/widenToday"_s;
 const QString kWeekStart = u"week/start"_s;
@@ -122,6 +124,9 @@ void Settings::load()
     m_timeZoneId = QTimeZone::isTimeZoneIdAvailable(zone.toUtf8()) ? zone : QString();
     m_showDeclined = get(kShowDeclined, true).toBool();
     m_terminalGrid = get(kTerminalGrid, false).toBool();
+    // A view written by hand that the terminal lacks opens on the day.
+    const QString terminalView = get(kTerminalView, u"day"_s).toString().trimmed().toLower();
+    m_terminalView = kTerminalViews.contains(terminalView) ? terminalView : u"day"_s;
     m_dimPast = get(kDimPast, true).toBool();
     m_widenToday = get(kWidenToday, false).toBool();
     m_weekStart = std::clamp(get(kWeekStart, 0).toInt(), 0, 7);
@@ -215,6 +220,16 @@ void Settings::setShowDeclined(bool show)
     m_showDeclined = show;
     put(kShowDeclined, show);
     Q_EMIT showDeclinedChanged();
+}
+
+void Settings::setTerminalView(const QString &view)
+{
+    const QString wanted = view.trimmed().toLower();
+    if (!kTerminalViews.contains(wanted) || m_terminalView == wanted)
+        return;
+    m_terminalView = wanted;
+    put(kTerminalView, wanted);
+    Q_EMIT terminalViewChanged();
 }
 
 void Settings::setTerminalGrid(bool grid)
@@ -718,6 +733,7 @@ void Settings::reset()
     const QString zone = m_timeZoneId;
     const bool declined = m_showDeclined, dim = m_dimPast, widen = m_widenToday;
     const bool grid = m_terminalGrid;
+    const QString terminalView = m_terminalView;
     const QStringList hidden = m_hiddenCalendars, known = m_knownCalendars;
     const QStringList collapsed = m_collapsedAccounts;
     const QVariantMap looks = m_calendarLooks, accountNames = m_accountNames;
@@ -765,6 +781,8 @@ void Settings::reset()
         Q_EMIT widenTodayChanged();
     if (grid != m_terminalGrid)
         Q_EMIT terminalGridChanged();
+    if (terminalView != m_terminalView)
+        Q_EMIT terminalViewChanged();
     // Calendars no longer remembered as seen are seeded again, by whoever listens.
     if (hidden != m_hiddenCalendars || known != m_knownCalendars)
         Q_EMIT hiddenCalendarsChanged();
