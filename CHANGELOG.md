@@ -15,6 +15,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   through every command when nothing is typed yet.
 - `:settings` in the terminal calendar closes it and opens `settings.ini` in `$VISUAL`, else
   `$EDITOR`, else vi, making the file first if there is none yet.
+- `docs/SETTINGS.md` describes every key `settings.ini` and `local.ini` can hold, with its values
+  and default, and Settings, Developer links to it.
 
 ### Fixed
 

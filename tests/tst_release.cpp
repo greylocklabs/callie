@@ -16,6 +16,7 @@ class TestRelease : public QObject
 private Q_SLOTS:
     void notesComeFromTheBundledChangelog();
     void updateNoticeShowsOncePerNewVersion();
+    void settingsFormatIsAtTheRunningVersion();
 };
 
 void TestRelease::notesComeFromTheBundledChangelog()
@@ -26,6 +27,16 @@ void TestRelease::notesComeFromTheBundledChangelog()
     // Any kind of section; a release of fixes alone has no "New".
     QVERIFY(release.notes().contains(u"### "_s));
     QCOMPARE(release.support(), QUrl(u"https://ko-fi.com/sayonara_lara"_s));
+}
+
+void TestRelease::settingsFormatIsAtTheRunningVersion()
+{
+    QCoreApplication::setApplicationVersion(u"0.7.9"_s);
+    const ReleaseInfo release;
+    // A release's own tag, so it describes what that version reads; a development build's main.
+    const QString ref = release.devel() ? u"main"_s : u"v0.7.9"_s;
+    QCOMPARE(release.settingsFormat(), QUrl(u"https://github.com/greylocklabs/callie/blob/"_s +
+                                            ref + u"/docs/SETTINGS.md"_s));
 }
 
 void TestRelease::updateNoticeShowsOncePerNewVersion()

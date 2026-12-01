@@ -743,6 +743,24 @@ Popup {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.textSm
                     }
+                    Text {
+                        objectName: "settingsFormat"
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        textFormat: Text.StyledText
+                        text: qsTr("<a href=\"%1\">Settings file format</a>").arg(
+                                  Release.settingsFormat)
+                        color: Theme.textMuted
+                        linkColor: Theme.accent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSm
+                        onLinkActivated: link => Qt.openUrlExternally(link)
+
+                        HoverHandler {
+                            cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor :
+                                                                     Qt.ArrowCursor
+                        }
+                    }
                 }
 
                 Section {

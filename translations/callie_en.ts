@@ -2682,6 +2682,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&lt;a href=&quot;%1&quot;&gt;Settings file format&lt;/a&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Folders</source>
         <translation type="unfinished"></translation>
     </message>

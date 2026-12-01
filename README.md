@@ -138,6 +138,7 @@ computer as it is. What belongs to this computer goes in `local.ini` beside it: 
 the names and colors you gave calendars and accounts, folded accounts, the calendar new events go
 into, connected Zoom accounts, the last view shown, and the last version run. Signed-in accounts
 are in `accounts.json`, and their sign-ins in the system keyring.
+[docs/SETTINGS.md](docs/SETTINGS.md) lists every key, its values and its default.
 
 ### The `callie` CLI
 
