@@ -13,6 +13,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   hour grid among them, and shortens on a narrow terminal.
 - Tab completes commands at the terminal calendar's `:` prompt, going round those that match, or
   through every command when nothing is typed yet.
+- `:settings` in the terminal calendar closes it and opens `settings.ini` in `$VISUAL`, else
+  `$EDITOR`, else vi, making the file first if there is none yet.
 
 ### Fixed
 

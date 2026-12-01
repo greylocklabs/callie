@@ -116,6 +116,8 @@ public:
 
     /// `$XDG_CONFIG_HOME/callie/settings.ini`
     [[nodiscard]] static QString defaultPath();
+    /// The settings.ini this reads and writes.
+    [[nodiscard]] QString path() const { return m_store.fileName(); }
 
     [[nodiscard]] TimeFormat timeFormat() const { return m_timeFormat; }
     void setTimeFormat(TimeFormat format);

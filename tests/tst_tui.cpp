@@ -122,6 +122,7 @@ private Q_SLOTS:
     void searchReadsTheCalendarsOnce();
     void runsCommandsAfterAColon();
     void completesCommandsWithTab();
+    void settingsCommandQuitsToEditTheFile();
     void goesToADate();
     void countsRepeatMoves();
     void movesHalfAScreen();
@@ -1323,6 +1324,8 @@ void TestTui::completesCommandsWithTab()
     m_state->press(u"Tab"_s);
     QCOMPARE(m_state->input(), u"search"_s);
     m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"settings"_s);
+    m_state->press(u"Tab"_s);
     QCOMPARE(m_state->input(), u"sync"_s);
     m_state->press(u"Tab"_s);
     QCOMPARE(m_state->input(), u"search"_s);
@@ -1332,6 +1335,16 @@ void TestTui::completesCommandsWithTab()
     QCOMPARE(m_state->input(), u"agenda 3"_s);
     m_state->press(u"Enter"_s);
     QCOMPARE(m_state->view(), TuiState::View::Agenda);
+}
+
+void TestTui::settingsCommandQuitsToEditTheFile()
+{
+    m_state->press(u":"_s);
+    retype(u"settings"_s);
+    m_state->press(u"Enter"_s);
+    // The terminal is given back first, for the editor to have it.
+    QVERIFY(m_state->quitRequested());
+    QVERIFY(m_state->editSettingsRequested());
 }
 
 void TestTui::runsCommandsAfterAColon()

@@ -80,6 +80,38 @@ QTextStream out(stdout);
 QTextStream err(stderr);
 
 /// The theme the CLI and TUI take their colors from: $CALLIE_THEME, as for the
+/// Opens `path` in $VISUAL, else $EDITOR, else vi, made first if it is not there yet, and waits
+/// for the editor to close. Gives its exit code.
+int editFile(const QString &path, QTextStream &err)
+{
+    if (!QFileInfo::exists(path)) {
+        QDir().mkpath(QFileInfo(path).path());
+        QFile made(path);
+        if (!made.open(QIODevice::WriteOnly)) {
+            err << QObject::tr("callie: could not make %1").arg(path) << "\n";
+            return 1;
+        }
+    }
+    QString editor = qEnvironmentVariable("VISUAL");
+    if (editor.trimmed().isEmpty())
+        editor = qEnvironmentVariable("EDITOR");
+    if (editor.trimmed().isEmpty())
+        editor = u"vi"_s;
+    // As a shell reads it, so "code --wait" works.
+    QStringList command = QProcess::splitCommand(editor);
+    const QString program = command.takeFirst();
+    QProcess process;
+    process.setProcessChannelMode(QProcess::ForwardedChannels);
+    process.setInputChannelMode(QProcess::ForwardedInputChannel);
+    process.start(program, command << path);
+    if (!process.waitForStarted()) {
+        err << QObject::tr("callie: could not start %1; set $EDITOR").arg(program) << "\n";
+        return 1;
+    }
+    process.waitForFinished(-1);
+    return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 1;
+}
+
 /// app, else the one chosen in settings.
 QString themeFor(const Settings &settings)
 {
@@ -1133,7 +1165,12 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         for (const PendingChange &change : queued.changes())
             err << QObject::tr("callie: not sent: %1").arg(change.describe()) << "\n";
         const bool sent = sendServerChanges(*backend);
-        return sent && queued.changes().isEmpty() && refused.isEmpty() ? code : 1;
+        const int result = sent && queued.changes().isEmpty() && refused.isEmpty() ? code : 1;
+        if (state.editSettingsRequested()) {
+            const int edited = editFile(settings.path(), err);
+            return result != 0 ? result : edited;
+        }
+        return result;
 #else
         err << QObject::tr("callie: this build has no TUI; try: callie agenda") << "\n";
         return 1;

@@ -725,9 +725,9 @@ void TuiState::complete(const QStringList &choices)
 
 QStringList TuiState::commandNames()
 {
-    return {u"day"_s,       u"week"_s, u"month"_s, u"agenda"_s, u"grid"_s,
-            u"today"_s,     u"go"_s,   u"add"_s,   u"search"_s, u"invites"_s,
-            u"calendars"_s, u"sync"_s, u"undo"_s,  u"help"_s,   u"q"_s};
+    return {u"day"_s,  u"week"_s, u"month"_s,  u"agenda"_s,  u"grid"_s,      u"today"_s,
+            u"go"_s,   u"add"_s,  u"search"_s, u"invites"_s, u"calendars"_s, u"settings"_s,
+            u"sync"_s, u"undo"_s, u"help"_s,   u"q"_s};
 }
 
 void TuiState::runCommand(const QString &line)
@@ -745,6 +745,13 @@ void TuiState::runCommand(const QString &line)
     };
     if (actions.contains(name) && rest.isEmpty()) {
         run(actions.value(name));
+        return;
+    }
+    // Settings are edited as the file, once the terminal is given back.
+    if (name == u"settings" && rest.isEmpty()) {
+        m_editSettings = true;
+        m_quit = true;
+        Q_EMIT changed();
         return;
     }
     if (name == u"go" && !rest.isEmpty()) {

@@ -1815,6 +1815,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>callie: could not make %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>callie: could not start %1; set $EDITOR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No accounts. Add one with: callie accounts add google, callie accounts add microsoft, or callie accounts add caldav &lt;server&gt; &lt;user&gt;</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3947,7 +3955,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Command line, such as :week</source>
+        <source>Command line, such as :week or :settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
