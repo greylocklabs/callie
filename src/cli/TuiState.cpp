@@ -77,6 +77,9 @@ TuiState::TuiState(CalendarSource &source, Settings &settings, Now now, QObject 
     connect(m_source, &CalendarSource::statusChanged, this, &TuiState::changed);
     connect(&m_settings, &Settings::hiddenCalendarsChanged, this, &TuiState::reload);
     connect(&m_settings, &Settings::terminalGridChanged, this, &TuiState::changed);
+    m_places.setSource(m_source);
+    connect(&m_places, &PlaceSearch::resultsChanged, this, &TuiState::changed);
+    connect(&m_settings, &Settings::placesChanged, this, [this] { setPlaceServer(m_placeServer); });
     connect(m_source, &CalendarSource::errorOccurred, this,
             [this](const QString &message) { say(message, true); });
     // Each change can be taken back while it is held.
@@ -584,6 +587,32 @@ bool TuiState::pressTyping(const QString &key)
             --at;
         return at;
     };
+    // Under Where, places are offered as vim offers words: Tab or Ctrl+N goes down them, Shift+Tab
+    // or Ctrl+P up, Enter or Ctrl+Y takes the one chosen, and Esc puts them away.
+    if (const qsizetype offered = places().size(); offered > 0) {
+        const bool down = key == u"Tab" || key == u"Ctrl+N";
+        if (down || key == u"Shift+Tab" || key == u"Ctrl+P") {
+            m_placeSelected = down ? (m_placeSelected + 1) % int(offered)
+                                   : (m_placeSelected <= 0 ? int(offered) : m_placeSelected) - 1;
+            Q_EMIT changed();
+            return true;
+        }
+        if ((key == u"Enter" || key == u"Ctrl+Y") && m_placeSelected >= 0) {
+            m_input = places().at(m_placeSelected).toMap().value(u"label"_s).toString();
+            m_cursor = int(m_input.size());
+            m_placeSelected = -1;
+            m_placesClosed = true;
+            Q_EMIT changed();
+            return true;
+        }
+        if (key == u"Escape") {
+            m_placeSelected = -1;
+            m_placesClosed = true;
+            Q_EMIT changed();
+            return true;
+        }
+    }
+    const QString typed = m_input;
     const bool tab = key == u"Tab";
     if (!tab)
         m_completing.reset();
@@ -675,6 +704,13 @@ bool TuiState::pressTyping(const QString &key)
     }
     if (m_mode == Mode::Typing && m_typing == Typing::Search)
         searchAsTyped();
+    // A changed place is looked for again: the user's own at once, OpenStreetMap's after a pause.
+    if (m_mode == Mode::Typing && m_typing == Typing::Field && field() == Field::Where &&
+        m_input != typed) {
+        m_placesClosed = false;
+        m_placeSelected = -1;
+        m_places.search(m_input);
+    }
     Q_EMIT changed();
     return true;
 }
@@ -687,6 +723,9 @@ void TuiState::startTyping(Typing typing, const QString &text)
     m_cursor = int(text.size());
     m_historyAt = -1;
     m_completing.reset();
+    m_places.clear();
+    m_placeSelected = -1;
+    m_placesClosed = false;
     if (typing == Typing::Search) {
         m_found.clear();
         m_foundSelected = -1;
@@ -721,6 +760,20 @@ void TuiState::complete(const QStringList &choices)
     const qsizetype at = names.indexOf(m_input);
     m_input = names.at(at < 0 ? 0 : (at + 1) % names.size());
     m_cursor = int(m_input.size());
+}
+
+void TuiState::setPlaceServer(const QUrl &server)
+{
+    m_placeServer = server;
+    // With searching places online off, only the user's own places are offered and nothing is sent.
+    m_places.setServer(m_settings.searchPlacesOnline() ? server : QUrl());
+}
+
+QVariantList TuiState::places() const
+{
+    const bool where = m_mode == Mode::Typing && m_typing == Typing::Field &&
+                       field() == Field::Where && !m_placesClosed;
+    return where ? m_places.results() : QVariantList();
 }
 
 EventDraft TuiState::quickAddDraft() const

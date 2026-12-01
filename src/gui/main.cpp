@@ -5,7 +5,6 @@
 #include "ExportController.h"
 #include "ImportController.h"
 #include "LocalController.h"
-#include "PlaceSearch.h"
 #include "ReleaseInfo.h"
 #include "Reminders.h"
 #include "ServerCalendarsController.h"
@@ -13,6 +12,7 @@
 #include "SubscriptionsController.h"
 #include "ThemeController.h"
 #include "ThemesController.h"
+#include "callie/PlaceSearch.h"
 
 #include "callie/AccountStore.h"
 #include "callie/CalDavSource.h"

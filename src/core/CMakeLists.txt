@@ -204,6 +204,8 @@ add_library(calliecore STATIC
     ViewRange.cpp
     callie/QuickAdd.h
     QuickAdd.cpp
+    callie/PlaceSearch.h
+    PlaceSearch.cpp
 )
 
 

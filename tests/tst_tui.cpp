@@ -116,6 +116,7 @@ private Q_SLOTS:
     void recallsEarlierLines();
     void searchesAsItIsTyped();
     void completesCalendarNames();
+    void offersPlacesUnderWhere();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
     void forgetsAMoveOnceItSettles();
@@ -1309,6 +1310,43 @@ void TestTui::searchReadsTheCalendarsOnce()
     QCOMPARE(source.reads, opened);
     QVERIFY(!state.found().isEmpty());
     QCOMPARE(state.found().first().summary, u"Dentist"_s);
+}
+
+void TestTui::offersPlacesUnderWhere()
+{
+    QVERIFY(select(u"Standup"_s));
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Where)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"Cli"_s);
+    // The user's own places, as the app offers them; no server is asked in tests.
+    QTRY_VERIFY(!m_state->places().isEmpty());
+    QCOMPARE(m_state->places().first().toMap().value(u"label"_s).toString(), u"Clinic"_s);
+    QCOMPARE(m_state->placeSelected(), -1);
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
+    QVERIFY2(drawn.contains(u" Clinic "_s), qPrintable(drawn));
+    // Tab or Ctrl+N goes down them and Shift+Tab or Ctrl+P back; Enter takes the one chosen.
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->placeSelected(), 0);
+    m_state->press(u"Ctrl+P"_s);
+    m_state->press(u"Ctrl+N"_s);
+    QCOMPARE(m_state->placeSelected(), 0);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->input(), u"Clinic"_s);
+    QVERIFY(m_state->places().isEmpty());
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->editing()->location, u"Clinic"_s);
+    // Esc puts the menu away first, then leaves the field.
+    m_state->press(u"Enter"_s);
+    retype(u"Cli"_s);
+    QTRY_VERIFY(!m_state->places().isEmpty());
+    m_state->press(u"Escape"_s);
+    QVERIFY(m_state->places().isEmpty());
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    m_state->press(u"Escape"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
 }
 
 void TestTui::completesCalendarNames()

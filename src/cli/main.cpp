@@ -18,6 +18,7 @@
 #include "callie/MicrosoftAuth.h"
 #include "callie/MicrosoftSource.h"
 #include "callie/MicrosoftTokenProvider.h"
+#include "callie/PlaceSearch.h"
 #include "callie/QueuedSource.h"
 #include "callie/ReminderNotifier.h"
 #include "callie/ReminderScheduler.h"
@@ -1135,6 +1136,9 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         QueuedSource queued(*backend->source, QString());
         queued.setNow(now);
         cli::TuiState state(queued, settings, now);
+        // Sample data sends nothing to OpenStreetMap.
+        if (!sample)
+            state.setPlaceServer(PlaceSearch::publicServer());
         // Reminders come while the TUI is open, unless the app or `callie reminders` gives them.
         ReminderScheduler scheduler;
         scheduler.setNow(now);

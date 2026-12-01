@@ -1695,6 +1695,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>map </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing found.</source>
         <translation type="unfinished"></translation>
     </message>

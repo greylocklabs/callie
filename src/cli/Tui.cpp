@@ -511,6 +511,23 @@ Element editView(const TuiState &state, const Look &look)
              label(TuiState::fieldName(field).leftJustified(12)) | color(rgb(look.c.textMuted)),
              label(state.fieldValue(*event, field)), filler()});
         rows.push_back(selected ? row | focus : row);
+        // Places to take while Where is typed, under it, as vim's menu of words.
+        if (field == TuiState::Field::Where) {
+            const QVariantList places = state.places();
+            Elements menu;
+            for (int p = 0; p < places.size(); ++p) {
+                const QVariantMap place = places.at(p).toMap();
+                Element item = label(u' ' + place.value(u"label"_s).toString() + u' ');
+                if (!place.value(u"past"_s).toBool())
+                    item = hbox({item, label(QObject::tr("map ")) | color(rgb(look.c.textFaint))});
+                menu.push_back(p == state.placeSelected()
+                                   ? item | bold | color(rgb(look.c.background)) |
+                                         bgcolor(rgb(look.c.accent))
+                                   : item | bgcolor(rgb(look.c.surface)));
+            }
+            if (!menu.empty())
+                rows.push_back(hbox({text(std::string(14, ' ')), vbox(std::move(menu))}));
+        }
     }
     return vbox(std::move(rows));
 }
@@ -846,6 +863,8 @@ QString keyName(const ftxui::Event &event)
         return u"Escape"_s;
     if (event == Event::Tab)
         return u"Tab"_s;
+    if (event == Event::TabReverse)
+        return u"Shift+Tab"_s;
     if (event == Event::Backspace)
         return u"Backspace"_s;
     if (event == Event::Delete)

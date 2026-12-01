@@ -32,8 +32,6 @@ qt_add_qml_module(callieui
         KeyRouter.cpp
         PointerWatch.h
         PointerWatch.cpp
-        PlaceSearch.h
-        PlaceSearch.cpp
         EventModelForeign.h
         Reminders.h
         Reminders.cpp
