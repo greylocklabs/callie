@@ -42,6 +42,22 @@
   </categories>
 
   <releases>
+    <release version="0.7.9" date="2026-12-01">
+      <description>
+        <ul>
+          <li>n in the terminal calendar opens a box over the calendar for the new event's line, wrapping as it grows, with the title, day, time, place and calendar Callie reads from it as you type. Enter makes it and lists its fields; :add still makes one straight away.</li>
+          <li>Typing an event's place in the terminal calendar offers places just above it, as vim offers words: your own events' places first, then OpenStreetMap's once three letters are typed, when Settings allows it. Tab or Ctrl+N goes down them, Shift+Tab or Ctrl+P back up, Enter or Ctrl+Y takes one.</li>
+          <li>The terminal calendar can open on the day, week, month or agenda: Settings, Keyboard, Terminal calendar, beside its hour grid switch, or terminal/view in settings.ini.</li>
+          <li>The leader's hint in the terminal calendar lists every key it takes, invitations, sync and the hour grid among them, and shortens on a narrow terminal.</li>
+          <li>Tab completes commands at the terminal calendar's : prompt, going round those that match, or through every command when nothing is typed yet.</li>
+          <li>:settings in the terminal calendar closes it and opens settings.ini in $VISUAL, else $EDITOR, else vi, making the file first if there is none yet.</li>
+          <li>docs/SETTINGS.md describes every key settings.ini and local.ini can hold, with its values and default, and Settings, Developer links to it.</li>
+          <li>In the terminal calendar, moving an event to another calendar keeps its form open on the event where it went, rather than closing it once the move is sent.</li>
+          <li>Searching in the terminal calendar keeps up with typing: it reads the calendars once as the search opens, rather than again at every key.</li>
+          <li>Changing an event's time zone keeps its clock times as Callie shows them when Callie's time zone differs from the computer's, rather than as the computer's zone shows them.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.8" date="2026-11-29">
       <description>
         <ul>
