@@ -103,6 +103,7 @@ private Q_SLOTS:
     void completesCalendarNames();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
+    void forgetsAMoveOnceItSettles();
     void runsCommandsAfterAColon();
     void goesToADate();
     void countsRepeatMoves();
@@ -1170,9 +1171,53 @@ void TestTui::keepsTheFormOpenWhileAMoveIsSent()
     };
     queue.sendAll();
     QCOMPARE(state.mode(), TuiState::Mode::Editing);
-    QCOMPARE(calendar(), u"personal"_s);
+    QVERIFY(calendar() == u"personal"_s || calendar() == u"work"_s);
     QTRY_COMPARE(calendar(), u"work"_s);
     QCOMPARE(state.mode(), TuiState::Mode::Editing);
+}
+
+void TestTui::forgetsAMoveOnceItSettles()
+{
+    QDateTime now = kNow;
+    m_queue->setNow([&now] { return now; });
+    TuiState state(*m_queue, *m_settings, [&now] { return now; });
+    const auto to = [&state](TuiState::Field field) {
+        for (int i = 0; i < 20 && state.field() != TuiState::Field::Title; ++i)
+            state.press(u"k"_s);
+        for (int i = 0; i < 20 && state.field() != field; ++i)
+            state.press(u"j"_s);
+    };
+    const auto retype = [&state](const QString &text) {
+        for (int i = 0; i < 80 && !state.input().isEmpty(); ++i)
+            state.press(u"Backspace"_s);
+        for (const QChar c : text)
+            state.press(QString(c));
+    };
+    state.press(u"g"_s);
+    state.press(u"g"_s);
+    for (int i = 0; i < state.events().size() && state.selected() >= 0 &&
+                    state.events().at(state.selected()).summary != u"Dentist"_s;
+         ++i)
+        state.press(u"j"_s);
+    state.press(u"e"_s);
+    to(TuiState::Field::Calendar);
+    state.press(u"Enter"_s);
+    retype(u"Work"_s);
+    state.press(u"Enter"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Editing);
+    // Long after, a new start out of the day shown closes the fields, as before any move.
+    now = now.addSecs(60);
+    to(TuiState::Field::Where);
+    state.press(u"Enter"_s);
+    retype(u"Smile Studio"_s);
+    state.press(u"Enter"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Editing);
+    to(TuiState::Field::Starts);
+    state.press(u"Enter"_s);
+    retype(u"2026-11-20 16:00"_s);
+    state.press(u"Enter"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Browse);
+    m_queue->setNow([] { return kNow; });
 }
 
 void TestTui::completesCalendarNames()

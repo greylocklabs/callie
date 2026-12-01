@@ -207,6 +207,11 @@ void TuiState::reload()
         if (const std::optional<Event> event = findEditing()) {
             m_moving->seen = *event;
             m_moving->seenAt = m_now();
+            // Settled where it went, it is no longer followed, so it leaving the view for
+            // another reason, as a new start, closes the fields again.
+            if (event->calendarId == m_moving->calendarId &&
+                m_moving->asked.secsTo(m_now()) > kMovingGrace.count())
+                m_moving.reset();
         } else {
             followMove();
         }
@@ -828,8 +833,9 @@ void TuiState::submit()
                 if (calendar.writable && calendar.id != event->calendarId &&
                     (calendar.id == text ||
                      calendar.displayName.compare(text, Qt::CaseInsensitive) == 0))
-                    m_moving = Moving{event->calendarId, calendar.id, event->summary,
-                                      event->start,      *event,      m_now()};
+                    m_moving =
+                        Moving{event->calendarId, calendar.id, event->summary, event->start, *event,
+                               m_now(),           m_now()};
             }
             break;
         case Field::Repeats: options.repeat = text; break;
