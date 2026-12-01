@@ -560,6 +560,78 @@ Element calendarsWindow(const TuiState &state, const Look &look)
            color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) | clear_under | center;
 }
 
+/// Where `text` breaks to fit `width` cells a line: each line's first character, at a space where
+/// there is one, mid-word only when a word is longer than a line.
+QList<qsizetype> wrapStarts(const QString &text, int width)
+{
+    QList<qsizetype> starts{0};
+    qsizetype start = 0;
+    while (text.size() - start > width) {
+        const qsizetype space = text.lastIndexOf(u' ', start + width);
+        const qsizetype next = space > start ? space + 1 : start + width;
+        starts.append(next);
+        start = next;
+    }
+    return starts;
+}
+
+/// The quick add box: the line being typed, wrapped, and under it what Callie reads from it.
+Element quickAddWindow(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    const int width = std::max(24, std::min(64, look.width - 8));
+    const QString line = state.input();
+    const int at = state.cursor();
+    Elements rows;
+    const QList<qsizetype> starts = wrapStarts(line, width);
+    for (qsizetype i = 0; i < starts.size(); ++i) {
+        const qsizetype from = starts.at(i);
+        const qsizetype to = i + 1 < starts.size() ? starts.at(i + 1) : line.size();
+        const QString part = line.mid(from, to - from);
+        const bool last = i + 1 == starts.size();
+        if (at < from || at > to || (at == to && !last)) {
+            rows.push_back(label(part));
+            continue;
+        }
+        const qsizetype in = at - from;
+        const Element cursor = in < part.size() ? label(part.mid(in, 1)) | inverted
+                                                : text("█") | color(rgb(look.c.accent));
+        rows.push_back(hbox({label(part.left(in)), cursor, label(part.mid(in + 1))}));
+    }
+    rows.push_back(separatorLight() | color(rgb(look.c.hairline)));
+
+    const EventDraft draft = state.quickAddDraft();
+    const auto row = [&look](const QString &name, const QString &value) {
+        return hbox({label(name.leftJustified(10)) | color(rgb(look.c.textFaint)), label(value)});
+    };
+    if (draft.isValid()) {
+        const Times &times = *look.settings.times();
+        const QDate day = times.date(draft.start).date();
+        QString when = QLocale().toString(day, u"dddd, MMMM d"_s);
+        if (draft.allDay) {
+            when += QObject::tr(", all day");
+        } else {
+            when += u", "_s +
+                    QObject::tr("%1 to %2").arg(times.time(draft.start), times.time(draft.end));
+            if (times.date(draft.end).date() != day)
+                when += u' ' + QLocale().toString(times.date(draft.end).date(), u"MMMM d"_s);
+        }
+        rows.push_back(row(QObject::tr("Title"), draft.summary));
+        rows.push_back(row(QObject::tr("When"), when));
+        if (!draft.location.isEmpty())
+            rows.push_back(row(QObject::tr("Where"), draft.location));
+        rows.push_back(row(QObject::tr("Calendar"), state.newEventCalendar()));
+    } else {
+        rows.push_back(label(QObject::tr("Type an event, as Lunch tomorrow 12-1pm")) |
+                       color(rgb(look.c.textFaint)));
+    }
+    for (Element &each : rows)
+        each = hbox({text(" "), each | flex, text(" ")});
+    return window(label(QObject::tr(" New event ")) | bold, vbox(std::move(rows))) |
+           size(WIDTH, EQUAL, width + 4) | color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) |
+           clear_under | center;
+}
+
 /// The keys for what is open, at the bottom right.
 QString keysFor(const TuiState &state)
 {
@@ -592,7 +664,7 @@ QString keysFor(const TuiState &state)
     case TuiState::Mode::Typing:
         switch (state.typing()) {
         case TuiState::Typing::NewEvent:
-            return QObject::tr("Enter add   Tab add and fill in the rest   Esc cancel");
+            return QObject::tr("Enter add and fill in the rest   Esc cancel");
         case TuiState::Typing::Search: return QObject::tr("Enter search   Esc cancel");
         case TuiState::Typing::Field: return QObject::tr("Enter save   Esc cancel");
         case TuiState::Typing::Move: return QObject::tr("Enter move   Esc cancel");
@@ -639,7 +711,8 @@ Element footer(const TuiState &state, const Look &look)
     if (state.pending() == u"leader")
         left = label(leaderHint(look.width - int(keysFor(state).size()) - 2)) |
                color(rgb(look.c.accent));
-    if (state.mode() == TuiState::Mode::Typing) {
+    // A new event's line is typed in its own box over the calendar.
+    if (state.mode() == TuiState::Mode::Typing && state.typing() != TuiState::Typing::NewEvent) {
         QString prompt;
         switch (state.typing()) {
         case TuiState::Typing::NewEvent: prompt = QObject::tr("New event: "); break;
@@ -726,6 +799,8 @@ Element render(const TuiState &state, const Look &look)
         return dbox({screen, help(state, look)});
     if (state.mode() == TuiState::Mode::Calendars)
         return dbox({screen, calendarsWindow(state, look)});
+    if (state.mode() == TuiState::Mode::Typing && state.typing() == TuiState::Typing::NewEvent)
+        return dbox({screen, quickAddWindow(state, look)});
     return screen;
 }
 

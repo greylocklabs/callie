@@ -723,6 +723,24 @@ void TuiState::complete(const QStringList &choices)
     m_cursor = int(m_input.size());
 }
 
+EventDraft TuiState::quickAddDraft() const
+{
+    return QuickAdd::parse(m_input.trimmed(), m_now(), m_settings.times()->zone());
+}
+
+QString TuiState::newEventCalendar() const
+{
+    QString unused;
+    QTextStream out(&unused), err(&unused);
+    const Commands commands(*m_source, m_settings, out, err, m_now(), m_settings.times()->zone());
+    const QString id = commands.writableCalendar({});
+    for (const CalendarInfo &calendar : calendars()) {
+        if (calendar.id == id)
+            return calendar.displayName;
+    }
+    return {};
+}
+
 QStringList TuiState::commandNames()
 {
     return {u"day"_s,  u"week"_s, u"month"_s,  u"agenda"_s,  u"grid"_s,      u"today"_s,
@@ -769,8 +787,14 @@ void TuiState::runCommand(const QString &line)
         setView(View::Agenda);
         return;
     }
-    if ((name == u"add" || name == u"search") && !rest.isEmpty()) {
-        m_typing = name == u"add" ? Typing::NewEvent : Typing::Search;
+    if (name == u"add" && !rest.isEmpty()) {
+        act([rest](Commands &commands, const std::function<void(int)> &done) {
+            commands.add(rest, {}, done);
+        });
+        return;
+    }
+    if (name == u"search" && !rest.isEmpty()) {
+        m_typing = Typing::Search;
         m_input = rest;
         submit();
         return;
@@ -899,10 +923,9 @@ void TuiState::submit()
         change(Commands::reference(*event), options);
         return;
     }
+    // From the quick add box, the event is made and its fields listed to fill in the rest.
     if (m_typing == Typing::NewEvent) {
-        act([text](Commands &commands, const std::function<void(int)> &done) {
-            commands.add(text, {}, done);
-        });
+        addAndOpen(text);
         return;
     }
     const QStringList words = text.split(u' ', Qt::SkipEmptyParts);

@@ -494,12 +494,34 @@ void TestTui::newEventsAsCallieAddReadsThem()
     m_state->press(u"Backspace"_s);
     m_state->press(u"m"_s);
     QCOMPARE(m_state->input(), u"Pottery today 6-8pm"_s);
+    // In a box over the calendar, with what Callie reads from it under the line.
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
-    QVERIFY(drawn.contains(u"New event: Pottery today 6-8pm"_s));
+    QVERIFY2(drawn.contains(u" New event "_s) && drawn.contains(u"Pottery today 6-8pm"_s),
+             qPrintable(drawn));
+    QVERIFY2(drawn.contains(u"Pottery"_s) && drawn.contains(u"Wednesday, October 7"_s),
+             qPrintable(drawn));
+    QVERIFY2(drawn.contains(u"Calendar"_s), qPrintable(drawn));
+    QCOMPARE(m_state->quickAddDraft().summary, u"Pottery"_s);
+    QVERIFY(!m_state->newEventCalendar().isEmpty());
+    // Enter makes it and lists its fields to fill in the rest.
     m_state->press(u"Enter"_s);
-    QCOMPARE(m_state->mode(), TuiState::Mode::Browse);
-    QVERIFY2(summaries().contains(u"Pottery"_s), qPrintable(summaries().join(u", "_s)));
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QCOMPARE(m_state->editing()->summary, u"Pottery"_s);
     QVERIFY(!m_state->messageIsError());
+    m_state->press(u"Escape"_s);
+    QVERIFY2(summaries().contains(u"Pottery"_s), qPrintable(summaries().join(u", "_s)));
+
+    // A long line wraps in the box rather than running off it.
+    m_state->press(u"n"_s);
+    const QString longLine = u"Dinner with the whole family at the restaurant by the river on the "
+                             u"far side of town tomorrow 7pm"_s;
+    for (const QChar c : longLine)
+        m_state->press(QString(c));
+    const QString wrapped = renderTui(*m_state, *m_settings, Palette::forTheme({}), 80, 30);
+    QVERIFY2(wrapped.contains(u"Dinner with the whole family"_s) &&
+                 wrapped.contains(u"far side of town"_s),
+             qPrintable(wrapped));
+    m_state->press(u"Escape"_s);
 
     // What callie add cannot read, such as a time with no title, it says so.
     m_state->press(u"n"_s);
@@ -988,6 +1010,7 @@ void TestTui::aOneOffEventIsDeletedOnceConfirmed()
     for (const QChar c : u"Pottery today 6-8pm"_s)
         m_state->press(QString(c));
     m_state->press(u"Enter"_s);
+    m_state->press(u"Escape"_s);
     QVERIFY(select(u"Pottery"_s));
     m_state->press(u"Enter"_s);
     m_state->press(u"x"_s);

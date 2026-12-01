@@ -1707,6 +1707,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>, all day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type an event, as Lunch tomorrow 12-1pm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> New event </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>y yes   m maybe   n no</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1751,7 +1767,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Enter add   Tab add and fill in the rest   Esc cancel</source>
+        <source>Enter add and fill in the rest   Esc cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
