@@ -123,9 +123,20 @@ int Commands::next(bool json)
 
 QList<Event> Commands::found(const QStringList &words) const
 {
+    return found(searchable(), words, m_now);
+}
+
+QList<Event> Commands::searchable() const
+{
+    return visibleEvents(m_now.addDays(-kDaysAround), m_now.addDays(kDaysAround));
+}
+
+QList<Event> Commands::found(const QList<Event> &events, const QStringList &words,
+                             const QDateTime &now)
+{
     // A repeating event once: its next occurrence, or its last if all have passed.
     QHash<QString, Event> found;
-    for (const Event &e : visibleEvents(m_now.addDays(-kDaysAround), m_now.addDays(kDaysAround))) {
+    for (const Event &e : events) {
         if (!SearchModel::matches(e, words))
             continue;
         const QString key = e.calendarId + u'/' +
@@ -133,15 +144,15 @@ QList<Event> Commands::found(const QStringList &words) const
                              : e.seriesId.isEmpty() ? e.uid
                                                     : e.seriesId);
         const auto seen = found.constFind(key);
-        const bool upcoming = e.end > m_now;
-        if (seen == found.cend() || (upcoming ? (seen->end <= m_now || e.start < seen->start)
-                                              : (seen->end <= m_now && e.start > seen->start)))
+        const bool upcoming = e.end > now;
+        if (seen == found.cend() || (upcoming ? (seen->end <= now || e.start < seen->start)
+                                              : (seen->end <= now && e.start > seen->start)))
             found.insert(key, e);
     }
     QList<Event> results = found.values();
-    std::sort(results.begin(), results.end(), [this](const Event &a, const Event &b) {
-        const bool aUp = a.end > m_now;
-        const bool bUp = b.end > m_now;
+    std::sort(results.begin(), results.end(), [&now](const Event &a, const Event &b) {
+        const bool aUp = a.end > now;
+        const bool bUp = b.end > now;
         if (aUp != bUp)
             return aUp;
         return aUp ? a.start < b.start : a.start > b.start;

@@ -210,6 +210,8 @@ private:
     /// What Tab completes from, as typed before the first Tab.
     std::optional<QString> m_completing;
     QList<Event> m_found;
+    /// What a search looks through, read once as it opens rather than at each key.
+    QList<Event> m_searchable;
     QString m_foundTitle;
     int m_foundSelected = -1;
     int m_calendarSelected = 0;

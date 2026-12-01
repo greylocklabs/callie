@@ -678,6 +678,7 @@ void TuiState::startTyping(Typing typing, const QString &text)
     if (typing == Typing::Search) {
         m_found.clear();
         m_foundSelected = -1;
+        m_searchable = ask([](const Commands &commands) { return commands.searchable(); });
     }
     Q_EMIT changed();
 }
@@ -686,8 +687,7 @@ void TuiState::searchAsTyped()
 {
     const QStringList words = m_input.split(u' ', Qt::SkipEmptyParts);
     QList<Event> found =
-        words.isEmpty() ? QList<Event>()
-                        : ask([&words](const Commands &commands) { return commands.found(words); });
+        words.isEmpty() ? QList<Event>() : Commands::found(m_searchable, words, m_now());
     std::sort(found.begin(), found.end(),
               [](const Event &a, const Event &b) { return a.start < b.start; });
     m_found = found;
