@@ -3831,7 +3831,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Week view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>week</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3839,7 +3847,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>month</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Agenda view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>agenda</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3847,7 +3863,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>invites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sync now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sync</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3884,6 +3908,10 @@
     </message>
     <message>
         <source>Grid or lists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>grid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

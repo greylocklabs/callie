@@ -26,6 +26,8 @@ struct KeyAction
     /// Only works while an event's card, or its details in the terminal, is open.
     bool inCard = false;
     Where where = Where::Both;
+    /// A word or two for hints with little room, as the terminal's leader hint.
+    QString brief;
 };
 
 /// Every action of the app and the terminal calendar, in the order the help lists them. What
