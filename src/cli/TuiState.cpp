@@ -641,6 +641,13 @@ bool TuiState::pressTyping(const QString &key)
                 addAndOpen(m_input.trimmed());
             return true;
         }
+        // A command's name completes, before its words.
+        if (m_typing == Typing::Command) {
+            if (!m_input.contains(u' '))
+                complete(commandNames());
+            Q_EMIT changed();
+            return true;
+        }
         if (m_typing != Typing::Field)
             return false;
         if (field() == Field::Calendar) {
@@ -716,6 +723,13 @@ void TuiState::complete(const QStringList &choices)
     m_cursor = int(m_input.size());
 }
 
+QStringList TuiState::commandNames()
+{
+    return {u"day"_s,       u"week"_s, u"month"_s, u"agenda"_s, u"grid"_s,
+            u"today"_s,     u"go"_s,   u"add"_s,   u"search"_s, u"invites"_s,
+            u"calendars"_s, u"sync"_s, u"undo"_s,  u"help"_s,   u"q"_s};
+}
+
 void TuiState::runCommand(const QString &line)
 {
     const QString name = line.section(u' ', 0, 0).toLower();
@@ -754,10 +768,7 @@ void TuiState::runCommand(const QString &line)
         submit();
         return;
     }
-    say(tr("No command %1. There are day, week, month, agenda, grid, today, go, add, search, "
-           "invites, calendars, sync, undo, help and q.")
-            .arg(line),
-        true);
+    say(tr("No command %1. There are %2.").arg(line, commandNames().join(u", "_s)), true);
 }
 
 bool TuiState::pressFound(const QString &key)

@@ -11,6 +11,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   calendar, beside its hour grid switch, or `terminal/view` in `settings.ini`.
 - The leader's hint in the terminal calendar lists every key it takes, invitations, sync and the
   hour grid among them, and shortens on a narrow terminal.
+- Tab completes commands at the terminal calendar's `:` prompt, going round those that match, or
+  through every command when nothing is typed yet.
 
 ### Fixed
 
