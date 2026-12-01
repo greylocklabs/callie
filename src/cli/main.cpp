@@ -79,7 +79,6 @@ namespace {
 QTextStream out(stdout);
 QTextStream err(stderr);
 
-/// The theme the CLI and TUI take their colors from: $CALLIE_THEME, as for the
 /// Opens `path` in $VISUAL, else $EDITOR, else vi, made first if it is not there yet, and waits
 /// for the editor to close. Gives its exit code.
 int editFile(const QString &path, QTextStream &err)
@@ -92,13 +91,16 @@ int editFile(const QString &path, QTextStream &err)
             return 1;
         }
     }
-    QString editor = qEnvironmentVariable("VISUAL");
-    if (editor.trimmed().isEmpty())
-        editor = qEnvironmentVariable("EDITOR");
-    if (editor.trimmed().isEmpty())
-        editor = u"vi"_s;
-    // As a shell reads it, so "code --wait" works.
-    QStringList command = QProcess::splitCommand(editor);
+    // Each read as a shell would, so "code --wait" works; one that comes to no words, as '""',
+    // is passed over.
+    QStringList command;
+    for (const QString &name : {u"VISUAL"_s, u"EDITOR"_s}) {
+        command = QProcess::splitCommand(qEnvironmentVariable(name.toUtf8().constData()));
+        if (!command.isEmpty() && !command.first().isEmpty())
+            break;
+    }
+    if (command.isEmpty() || command.first().isEmpty())
+        command = {u"vi"_s};
     const QString program = command.takeFirst();
     QProcess process;
     process.setProcessChannelMode(QProcess::ForwardedChannels);
@@ -112,6 +114,7 @@ int editFile(const QString &path, QTextStream &err)
     return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 1;
 }
 
+/// The theme the CLI and TUI take their colors from: $CALLIE_THEME, as for the
 /// app, else the one chosen in settings.
 QString themeFor(const Settings &settings)
 {
