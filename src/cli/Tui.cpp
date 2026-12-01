@@ -511,23 +511,6 @@ Element editView(const TuiState &state, const Look &look)
              label(TuiState::fieldName(field).leftJustified(12)) | color(rgb(look.c.textMuted)),
              label(state.fieldValue(*event, field)), filler()});
         rows.push_back(selected ? row | focus : row);
-        // Places to take while Where is typed, under it, as vim's menu of words.
-        if (field == TuiState::Field::Where) {
-            const QVariantList places = state.places();
-            Elements menu;
-            for (int p = 0; p < places.size(); ++p) {
-                const QVariantMap place = places.at(p).toMap();
-                Element item = label(u' ' + place.value(u"label"_s).toString() + u' ');
-                if (!place.value(u"past"_s).toBool())
-                    item = hbox({item, label(QObject::tr("map ")) | color(rgb(look.c.textFaint))});
-                menu.push_back(p == state.placeSelected()
-                                   ? item | bold | color(rgb(look.c.background)) |
-                                         bgcolor(rgb(look.c.accent))
-                                   : item | bgcolor(rgb(look.c.surface)));
-            }
-            if (!menu.empty())
-                rows.push_back(hbox({text(std::string(14, ' ')), vbox(std::move(menu))}));
-        }
     }
     return vbox(std::move(rows));
 }
@@ -575,6 +558,29 @@ Element calendarsWindow(const TuiState &state, const Look &look)
         rows.push_back(empty(QObject::tr("No calendars yet."), look));
     return window(label(QObject::tr(" Calendars ")) | bold, vbox(std::move(rows))) |
            color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) | clear_under | center;
+}
+
+/// Places to take while Where is typed, just above the line being typed and under its text, as
+/// vim's menu of words sits by the cursor.
+Element placesMenu(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    const QVariantList places = state.places();
+    Elements menu;
+    for (int p = 0; p < places.size(); ++p) {
+        const QVariantMap place = places.at(p).toMap();
+        Element item = label(u' ' + place.value(u"label"_s).toString() + u' ');
+        if (!place.value(u"past"_s).toBool())
+            item = hbox({item, label(QObject::tr("map ")) | color(rgb(look.c.textFaint))});
+        menu.push_back(p == state.placeSelected() ? item | bold | color(rgb(look.c.background)) |
+                                                        bgcolor(rgb(look.c.accent))
+                                                  : item | bgcolor(rgb(look.c.surface)));
+    }
+    if (menu.empty())
+        return nullptr;
+    // Under the typed text, past the field's prompt.
+    const int prompt = int(QObject::tr("%1: ").arg(TuiState::fieldName(state.field())).size());
+    return hbox({text(std::string(std::max(0, prompt - 1), ' ')), vbox(std::move(menu)), filler()});
 }
 
 /// Where `text` breaks to fit `width` cells a line: each line's first character, at a space where
@@ -808,8 +814,12 @@ Element render(const TuiState &state, const Look &look)
     const bool headed = !editing && !details && !found &&
                         (state.grid() || state.view() == TuiState::View::Week ||
                          state.view() == TuiState::View::Month);
-    Element page = vbox({header(state, look), separatorLight() | color(rgb(look.c.hairline)),
-                         headed ? body | flex : body | yframe | flex, footer(state, look)});
+    Elements parts = {header(state, look), separatorLight() | color(rgb(look.c.hairline)),
+                      headed ? body | flex : body | yframe | flex};
+    if (Element menu = placesMenu(state, look))
+        parts.push_back(menu);
+    parts.push_back(footer(state, look));
+    Element page = vbox(std::move(parts));
     Element screen = hbox({text(" "), page | flex, text(" ")}) | color(rgb(look.c.text)) |
                      bgcolor(rgb(look.c.background));
     if (state.helpShown())
