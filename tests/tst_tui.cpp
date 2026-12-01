@@ -11,6 +11,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 using namespace callie;
 using namespace callie::cli;
@@ -45,6 +46,20 @@ private:
 };
 
 } // namespace
+
+/// Says a move is done before it shows, as Google's cache catches up a moment after.
+class LaggingSource : public SampleSource
+{
+public:
+    void transferEvent(const Event &event, const QString &calendarId, Created done) override
+    {
+        // Copied first: done lets the queue drop the change `event` belongs to.
+        QTimer::singleShot(0, this, [this, moved = event, calendarId] {
+            SampleSource::transferEvent(moved, calendarId, [](const Outcome &) {});
+        });
+        done({});
+    }
+};
 
 class TestTui : public QObject
 {
@@ -86,6 +101,8 @@ private Q_SLOTS:
     void recallsEarlierLines();
     void searchesAsItIsTyped();
     void completesCalendarNames();
+    void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
+    void keepsTheFormOpenWhileAMoveIsSent();
     void runsCommandsAfterAColon();
     void goesToADate();
     void countsRepeatMoves();
@@ -1079,6 +1096,83 @@ void TestTui::searchesAsItIsTyped()
     // Enter keeps them, to go to one.
     m_state->press(u"Enter"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Found);
+}
+
+void TestTui::keepsTheFormOpenOnAnEventMovedToAnotherCalendar()
+{
+    const auto to = [this](TuiState::Field field) {
+        while (m_state->field() != TuiState::Field::Title)
+            m_state->press(u"k"_s);
+        while (m_state->field() != field)
+            m_state->press(u"j"_s);
+    };
+    const auto moveTo = [&](const QString &calendar) {
+        to(TuiState::Field::Calendar);
+        m_state->press(u"Enter"_s);
+        retype(calendar);
+        m_state->press(u"Enter"_s);
+    };
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    moveTo(u"Work"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QCOMPARE(m_state->editing()->calendarId, u"work"_s);
+    // It goes on being the event the fields change.
+    to(TuiState::Field::Where);
+    m_state->press(u"Enter"_s);
+    retype(u"Smile Studio"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->editing()->location, u"Smile Studio"_s);
+    m_state->press(u"Escape"_s);
+
+    // One just made, not sent yet, is made in the calendar it moves to.
+    m_state->press(u"n"_s);
+    retype(u"Pottery tomorrow 6-8pm"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    moveTo(u"focus"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QCOMPARE(m_state->editing()->summary, u"Pottery"_s);
+    QCOMPARE(m_state->editing()->calendarId, u"focus"_s);
+}
+
+void TestTui::keepsTheFormOpenWhileAMoveIsSent()
+{
+    LaggingSource source;
+    source.setNow([] { return kNow; });
+    QueuedSource queue(source, QString());
+    queue.setNow([] { return kNow; });
+    TuiState state(queue, *m_settings, [] { return kNow; });
+    state.press(u"g"_s);
+    state.press(u"g"_s);
+    for (int i = 0; i < state.events().size() && state.selected() >= 0 &&
+                    state.events().at(state.selected()).summary != u"Dentist"_s;
+         ++i)
+        state.press(u"j"_s);
+    QVERIFY(state.selected() >= 0);
+    QCOMPARE(state.events().at(state.selected()).summary, u"Dentist"_s);
+    state.press(u"e"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Editing);
+    for (int i = 0; i < 20 && state.field() != TuiState::Field::Calendar; ++i)
+        state.press(u"j"_s);
+    state.press(u"Enter"_s);
+    for (int i = 0; i < 40 && !state.input().isEmpty(); ++i)
+        state.press(u"Backspace"_s);
+    for (const QChar c : u"Work"_s)
+        state.press(QString(c));
+    state.press(u"Enter"_s);
+    QCOMPARE(state.editing()->calendarId, u"work"_s);
+    // Sent, it shows where it was for a moment, then where it went; the fields stay on it.
+    const auto calendar = [&state] {
+        const std::optional<Event> event = state.editing();
+        return event ? event->calendarId : QString();
+    };
+    queue.sendAll();
+    QCOMPARE(state.mode(), TuiState::Mode::Editing);
+    QCOMPARE(calendar(), u"personal"_s);
+    QTRY_COMPARE(calendar(), u"work"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Editing);
 }
 
 void TestTui::completesCalendarNames()

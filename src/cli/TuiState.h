@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QUrl>
 
+#include <chrono>
 #include <functional>
 #include <optional>
 
@@ -121,6 +122,10 @@ public:
     bool press(const QString &key);
     /// Reads the events again, as after a sync.
     void reload();
+    /// Finds the event whose fields are listed in the calendar it was moved to.
+    void followMove();
+    /// The event whose fields are listed, where it is now.
+    [[nodiscard]] std::optional<Event> findEditing() const;
     /// Says a reminder for `event` came, in the footer.
     void remind(const callie::Event &event);
     /// Shows `event` on its day, as a click on its reminder asks.
@@ -215,6 +220,22 @@ private:
     /// The event whose fields are listed, by its id and calendar, as a sync can move it.
     QString m_editingId;
     QString m_editingCalendar;
+    /// Where the event whose fields are listed is being moved: the calendars it goes from and
+    /// to, and its title and start, by which it is known there should the move give it a new id.
+    /// Kept while the fields are listed, as it can show in either until the move settles, or in
+    /// neither for a moment as it is sent: the fields then show it as last seen, and when.
+    struct Moving
+    {
+        QString from;
+        QString calendarId;
+        QString summary;
+        QDateTime start;
+        Event seen;
+        QDateTime seenAt;
+    };
+    std::optional<Moving> m_moving;
+    /// How long an event being moved may be missing before its fields close.
+    static constexpr std::chrono::seconds kMovingGrace{15};
     int m_field = 0;
     /// What Escape goes back to from the fields.
     Mode m_editingFrom = Mode::Browse;

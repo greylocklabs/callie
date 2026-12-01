@@ -200,9 +200,20 @@ void TuiState::reload()
     if (m_selected < 0 && (m_mode == Mode::Details || m_mode == Mode::Confirming))
         m_mode = Mode::Browse;
     // The fields too, as when a new start moves the event out of what is shown, so no key that
-    // follows acts on another event.
+    // follows acts on another event. One moved to another calendar is followed there.
     const bool fields =
         m_mode == Mode::Editing || (m_mode == Mode::Typing && m_typing == Typing::Field);
+    if (fields && m_moving) {
+        if (const std::optional<Event> event = findEditing()) {
+            m_moving->seen = *event;
+            m_moving->seenAt = m_now();
+        } else {
+            followMove();
+        }
+        // Looked for again once the moment it may be missing for is over.
+        if (!findEditing())
+            QTimer::singleShot(kMovingGrace + std::chrono::seconds(1), this, &TuiState::reload);
+    }
     if (fields && !editing())
         m_mode = Mode::Browse;
     if (m_selected < 0 && !m_events.isEmpty())
@@ -811,7 +822,16 @@ void TuiState::submit()
         case Field::Where: options.where = text; break;
         case Field::Starts: options.start = text; break;
         case Field::Ends: options.end = text; break;
-        case Field::Calendar: options.calendar = text; break;
+        case Field::Calendar:
+            options.calendar = text;
+            for (const CalendarInfo &calendar : calendars()) {
+                if (calendar.writable && calendar.id != event->calendarId &&
+                    (calendar.id == text ||
+                     calendar.displayName.compare(text, Qt::CaseInsensitive) == 0))
+                    m_moving = Moving{event->calendarId, calendar.id, event->summary,
+                                      event->start,      *event,      m_now()};
+            }
+            break;
         case Field::Repeats: options.repeat = text; break;
         case Field::Reminders: options.remind = text; break;
         case Field::TimeZone: options.zone = text; break;
@@ -1072,20 +1092,55 @@ bool TuiState::startEditing(const Event &event)
     m_editingFrom = m_mode;
     m_editingId = event.eventId;
     m_editingCalendar = event.calendarId;
+    m_moving.reset();
     m_field = 0;
     m_mode = Mode::Editing;
     Q_EMIT changed();
     return true;
 }
 
-std::optional<Event> TuiState::editing() const
+void TuiState::followMove()
 {
-    if (m_mode != Mode::Editing && !(m_mode == Mode::Typing && m_typing == Typing::Field))
-        return std::nullopt;
+    // By its id in the new calendar, or, as a move between accounts makes a copy with a new
+    // id, by its title and start there; else still where it was, while the move is sent or
+    // when it failed.
+    const auto found = [this](const QString &calendarId, bool sameId) {
+        return std::ranges::find_if(m_events, [this, calendarId, sameId](const Event &event) {
+            return event.calendarId == calendarId &&
+                   (sameId ? event.eventId == m_editingId
+                           : event.summary == m_moving->summary && event.start == m_moving->start);
+        });
+    };
+    auto event = found(m_moving->calendarId, true);
+    if (event == m_events.cend())
+        event = found(m_moving->calendarId, false);
+    if (event == m_events.cend())
+        event = found(m_moving->from, true);
+    if (event == m_events.cend())
+        return;
+    m_editingId = event->eventId;
+    m_editingCalendar = event->calendarId;
+    m_moving->seen = *event;
+    m_moving->seenAt = m_now();
+}
+
+std::optional<Event> TuiState::findEditing() const
+{
     for (const Event &event : m_events) {
         if (event.eventId == m_editingId && event.calendarId == m_editingCalendar)
             return event;
     }
+    return std::nullopt;
+}
+
+std::optional<Event> TuiState::editing() const
+{
+    if (m_mode != Mode::Editing && !(m_mode == Mode::Typing && m_typing == Typing::Field))
+        return std::nullopt;
+    if (const std::optional<Event> event = findEditing())
+        return event;
+    if (m_moving && m_moving->seenAt.secsTo(m_now()) <= kMovingGrace.count())
+        return m_moving->seen;
     return std::nullopt;
 }
 
