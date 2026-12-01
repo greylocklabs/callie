@@ -109,6 +109,10 @@ target_link_libraries(tst_cli PRIVATE calliecli)
 if(ftxui_FOUND)
     callie_add_test(tst_tui)
     target_link_libraries(tst_tui PRIVATE calliecli)
+    # Callie's own zone is set to UTC in these tests; a system zone apart from it catches code
+    # that reads the system's in its place.
+    set_tests_properties(tst_tui PROPERTIES ENVIRONMENT
+        "TZ=America/New_York;QT_QPA_PLATFORM=offscreen;CALLIE_FLATPAK=0")
 endif()
 callie_add_test(tst_completion)
 target_link_libraries(tst_completion PRIVATE calliecli)
