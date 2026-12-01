@@ -24,6 +24,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   where it went, rather than closing it once the move is sent.
 - Searching in the terminal calendar keeps up with typing: it reads the calendars once as the
   search opens, rather than again at every key.
+- Changing an event's time zone keeps its clock times as Callie shows them when Callie's time zone
+  differs from the computer's, rather than as the computer's zone shows them.
 
 ## 0.7.8 - 2026-11-29
 

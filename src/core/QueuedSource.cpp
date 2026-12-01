@@ -396,7 +396,9 @@ void QueuedSource::apply(QList<Event> &events, const QList<PendingChange> &chang
         case PendingChange::Kind::Move: {
             // The whole series moves by the shift dragged on the one, on the clock
             // it repeats on, as the server will move it.
-            const QTimeZone own(change.event.zone.toUtf8());
+            // An empty id would be the system's zone, not none.
+            const QTimeZone own =
+                change.event.zone.isEmpty() ? QTimeZone() : QTimeZone(change.event.zone.toUtf8());
             const QTimeZone zone = own.isValid() ? own : change.event.start.timeZone();
             const QDateTime was = change.event.start.toTimeZone(zone);
             const QDateTime now = change.start.toTimeZone(zone);
