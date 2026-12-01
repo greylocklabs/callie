@@ -38,6 +38,13 @@ public:
     /// or before `latest` minutes past midnight.
     Q_INVOKABLE int shiftWithinDay(const QDateTime &moment, int minutes, int latest) const;
 
+    /// The zone named `id`, or an invalid one for an empty id, which QTimeZone would take as the
+    /// system's zone.
+    [[nodiscard]] static QTimeZone zoneNamed(const QString &id)
+    {
+        return id.isEmpty() ? QTimeZone() : QTimeZone(id.toUtf8());
+    }
+
     /// The same move in any zone, by seconds.
     [[nodiscard]] static QDateTime shiftWallClock(const QDateTime &moment, const QTimeZone &zone,
                                                   int days, qint64 seconds);

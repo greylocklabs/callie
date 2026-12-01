@@ -243,6 +243,16 @@ void TestGoogleCalendarApi::timedEventKeepsOrganizerZone()
              QDateTime(QDate(2026, 10, 5), QTime(13, 30), QTimeZone::UTC));
     QCOMPARE(event.end.dateTime.time(), QTime(9, 45));
     QCOMPARE(event.updated, QDateTime(QDate(2026, 10, 1), QTime(12, 0), QTimeZone::UTC));
+
+    // A time with only an offset keeps it, rather than taking the system's zone.
+    const GoogleEvent offset = parseGoogleEvent(json(R"({
+        "id":"e2","status":"confirmed","summary":"Call",
+        "start":{"dateTime":"2026-10-05T09:30:00-04:00"},
+        "end":{"dateTime":"2026-10-05T09:45:00-04:00"},
+        "updated":"2026-10-01T12:00:00.000Z"})"));
+    QVERIFY(offset.start.dateTime.timeSpec() != Qt::TimeZone);
+    QCOMPARE(offset.start.dateTime.toUTC(),
+             QDateTime(QDate(2026, 10, 5), QTime(13, 30), QTimeZone::UTC));
     QVERIFY(!event.isCancelled());
 }
 

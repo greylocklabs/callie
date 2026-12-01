@@ -2,6 +2,7 @@
 
 #include "callie/Logging.h"
 #include "callie/QuickAdd.h"
+#include "callie/Times.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -34,7 +35,7 @@ GoogleEventTime parseTime(const QJsonObject &time)
     result.dateTime = QDateTime::fromString(time[u"dateTime"].toString(), Qt::ISODateWithMs);
     // Google sends a fixed offset; the named zone is what keeps a weekly
     // meeting at the same wall-clock time across a DST change.
-    const QTimeZone zone(result.timeZone.toUtf8());
+    const QTimeZone zone = Times::zoneNamed(result.timeZone);
     if (result.dateTime.isValid() && zone.isValid())
         result.dateTime = result.dateTime.toTimeZone(zone);
     return result;

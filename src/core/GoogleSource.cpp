@@ -126,8 +126,7 @@ std::optional<EditFields> editFields(const Event &event, const EventEdit &edit,
     if (edit.movesTimes()) {
         const bool allDay = edit.allDay.value_or(event.allDay);
         // Times the edit leaves alone stay on the event's own clock, not the viewer's.
-        // An empty id would be the system's zone, not none.
-        QTimeZone own = event.zone.isEmpty() ? QTimeZone() : QTimeZone(event.zone.toUtf8());
+        QTimeZone own = Times::zoneNamed(event.zone);
         if (!own.isValid() && stored && !stored->start.timeZone.isEmpty())
             own = QTimeZone(stored->start.timeZone.toUtf8());
         if (!own.isValid())
