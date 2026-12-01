@@ -3,6 +3,7 @@
 #include "greylock/Identity.h"
 
 #include "callie/Logging.h"
+#include "callie/Times.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -113,7 +114,7 @@ GoogleEventTime readTime(const QSqlQuery &query, const QString &prefix)
     time.timeZone = query.value(prefix + u"_zone"_s).toString();
     time.dateTime =
         QDateTime::fromString(query.value(prefix + u"_time"_s).toString(), Qt::ISODateWithMs);
-    const QTimeZone zone(time.timeZone.toUtf8());
+    const QTimeZone zone = Times::zoneNamed(time.timeZone);
     if (time.dateTime.isValid() && zone.isValid())
         time.dateTime = time.dateTime.toTimeZone(zone);
     return time;

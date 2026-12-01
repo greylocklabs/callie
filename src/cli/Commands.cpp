@@ -548,8 +548,7 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
             return mistake(tr("an all-day event has no time zone"));
         // The clock times stay, now in the new zone, as Google's editor does: as typed when
         // they were given, else as the event's own zone shows them.
-        // An empty id would be the system's zone, not none.
-        const QTimeZone own = event.zone.isEmpty() ? QTimeZone() : QTimeZone(event.zone.toUtf8());
+        const QTimeZone own = Times::zoneNamed(event.zone);
         const QTimeZone was = own.isValid() ? own : m_zone;
         const bool startTyped = options.start || (event.allDay && edit.start);
         const bool endTyped = options.end || startTyped;

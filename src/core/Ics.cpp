@@ -2,6 +2,7 @@
 
 #include "callie/GoogleCalendarApi.h"
 #include "callie/GoogleRecurrence.h"
+#include "callie/Times.h"
 
 #include <KCalendarCore/ICalFormat>
 #include <KCalendarCore/MemoryCalendar>
@@ -930,7 +931,7 @@ Group fromGoogle(const QList<GoogleEvent> &events)
     const auto when = [](const GoogleEventTime &time) {
         if (time.isAllDay())
             return time.date.startOfDay();
-        const QTimeZone zone(time.timeZone.toUtf8());
+        const QTimeZone zone = callie::Times::zoneNamed(time.timeZone);
         return zone.isValid() ? time.dateTime.toTimeZone(zone) : time.dateTime;
     };
     const auto partstat = [](const QString &status) {
