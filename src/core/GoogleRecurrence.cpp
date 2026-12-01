@@ -1,6 +1,7 @@
 #include "callie/GoogleRecurrence.h"
 
 #include "callie/Logging.h"
+#include "callie/Times.h"
 
 #include <KCalendarCore/ICalFormat>
 #include <KCalendarCore/Recurrence>
@@ -58,7 +59,7 @@ void addDates(KCalendarCore::Recurrence &recurrence, const QString &line, bool e
     bool dateOnly = false;
     for (const QString &param : params) {
         if (param.startsWith(QLatin1String("TZID=")))
-            zone = QTimeZone(param.mid(5).toUtf8());
+            zone = Times::zoneNamed(param.mid(5));
         else if (param == QLatin1String("VALUE=DATE"))
             dateOnly = true;
     }

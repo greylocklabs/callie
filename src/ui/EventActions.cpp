@@ -221,7 +221,7 @@ EventEdit EventActions::toEdit(const QVariantMap &changes)
     if (has(u"description"_s))
         edit.description = changes.value(u"description"_s).toString();
     // Times arrive in the system zone; they are written in the event's own.
-    const QTimeZone zone(changes.value(u"zone"_s).toString().toUtf8());
+    const QTimeZone zone = Times::zoneNamed(changes.value(u"zone"_s).toString());
     const auto inZone = [&zone](const QDateTime &time) {
         return zone.isValid() ? time.toTimeZone(zone) : time;
     };

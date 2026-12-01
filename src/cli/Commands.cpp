@@ -540,7 +540,7 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
     }
 
     if (options.zone) {
-        const QTimeZone zone(options.zone->trimmed().toUtf8());
+        const QTimeZone zone = Times::zoneNamed(options.zone->trimmed());
         if (!zone.isValid())
             return mistake(
                 tr("there is no time zone %1; try one such as Europe/Berlin").arg(*options.zone));

@@ -669,7 +669,7 @@ void GoogleSource::splitSeries(const Account &account, const QString &calendarId
     // deleted stay deleted in the new series, on its own days and clock.
     const QJsonObject newStart = created[u"start"].toObject();
     const bool newAllDay = newStart.contains(u"date"_s);
-    const QTimeZone newZone(newStart[u"timeZone"].toString().toUtf8());
+    const QTimeZone newZone = Times::zoneNamed(newStart[u"timeZone"].toString());
     const QDateTime firstNew =
         newAllDay ? QDateTime(QDate::fromString(newStart[u"date"].toString(), Qt::ISODate),
                               QTime(0, 0), at.timeZone())
