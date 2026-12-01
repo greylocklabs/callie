@@ -4428,7 +4428,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No command %1. There are day, week, month, agenda, grid, today, go, add, search, invites, calendars, sync, undo, help and q.</source>
+        <source>No command %1. There are %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -121,6 +121,7 @@ private Q_SLOTS:
     void forgetsAMoveOnceItSettles();
     void searchReadsTheCalendarsOnce();
     void runsCommandsAfterAColon();
+    void completesCommandsWithTab();
     void goesToADate();
     void countsRepeatMoves();
     void movesHalfAScreen();
@@ -1303,6 +1304,34 @@ void TestTui::completesCalendarNames()
     m_state->press(u"Tab"_s);
     QVERIFY(m_state->input() != first);
     m_state->press(u"Escape"_s);
+}
+
+void TestTui::completesCommandsWithTab()
+{
+    m_state->press(u":"_s);
+    QCOMPARE(m_state->typing(), TuiState::Typing::Command);
+    // With nothing typed, Tab goes through every command.
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), TuiState::commandNames().first());
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), TuiState::commandNames().at(1));
+    // What is typed narrows it, and Tab again goes round what matches.
+    retype(u"ag"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"agenda"_s);
+    retype(u"s"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"search"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"sync"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"search"_s);
+    // Past the command's name, Tab leaves the words alone.
+    retype(u"agenda 3"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->input(), u"agenda 3"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Agenda);
 }
 
 void TestTui::runsCommandsAfterAColon()

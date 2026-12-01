@@ -91,6 +91,8 @@ public:
     /// The event being changed, while its fields are listed, and which field is selected.
     [[nodiscard]] std::optional<Event> editing() const;
     [[nodiscard]] static QList<Field> fields();
+    /// The commands `:` takes, in the order Tab offers them.
+    [[nodiscard]] static QStringList commandNames();
     [[nodiscard]] Field field() const { return fields().at(m_field); }
     [[nodiscard]] static QString fieldName(Field field);
     /// `field` of `event` as it is shown, and as it is typed to change it.
