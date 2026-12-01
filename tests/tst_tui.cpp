@@ -7,8 +7,11 @@
 #include "callie/SampleSource.h"
 #include "callie/Settings.h"
 
+#include <QHostAddress>
 #include <QLocale>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -117,6 +120,7 @@ private Q_SLOTS:
     void searchesAsItIsTyped();
     void completesCalendarNames();
     void offersPlacesUnderWhere();
+    void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
     void forgetsAMoveOnceItSettles();
@@ -1347,6 +1351,32 @@ void TestTui::offersPlacesUnderWhere()
     QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
     m_state->press(u"Escape"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+}
+
+void TestTui::leavingWhereAsksNoMorePlaces()
+{
+    // A server that counts who asks it.
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    int asked = 0;
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        while (QTcpSocket *socket = server.nextPendingConnection()) {
+            ++asked;
+            socket->close();
+        }
+    });
+    m_state->setPlaceServer(QUrl(u"http://127.0.0.1:%1/"_s.arg(server.serverPort())));
+    QVERIFY(select(u"Standup"_s));
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Where)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"Brooklyn"_s);
+    // Left before typing pauses long enough to ask, what was typed is not sent.
+    m_state->press(u"Escape"_s);
+    QTest::qWait(800);
+    QCOMPARE(asked, 0);
+    m_state->setPlaceServer({});
 }
 
 void TestTui::completesCalendarNames()

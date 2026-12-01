@@ -78,7 +78,12 @@ TuiState::TuiState(CalendarSource &source, Settings &settings, Now now, QObject 
     connect(&m_settings, &Settings::hiddenCalendarsChanged, this, &TuiState::reload);
     connect(&m_settings, &Settings::terminalGridChanged, this, &TuiState::changed);
     m_places.setSource(m_source);
-    connect(&m_places, &PlaceSearch::resultsChanged, this, &TuiState::changed);
+    // A reply can shorten the list under the one chosen, which then goes.
+    connect(&m_places, &PlaceSearch::resultsChanged, this, [this] {
+        if (m_placeSelected >= m_places.results().size())
+            m_placeSelected = -1;
+        Q_EMIT changed();
+    });
     connect(&m_settings, &Settings::placesChanged, this, [this] { setPlaceServer(m_placeServer); });
     connect(m_source, &CalendarSource::errorOccurred, this,
             [this](const QString &message) { say(message, true); });
@@ -597,17 +602,20 @@ bool TuiState::pressTyping(const QString &key)
             Q_EMIT changed();
             return true;
         }
-        if ((key == u"Enter" || key == u"Ctrl+Y") && m_placeSelected >= 0) {
+        if ((key == u"Enter" || key == u"Ctrl+Y") && m_placeSelected >= 0 &&
+            m_placeSelected < offered) {
             m_input = places().at(m_placeSelected).toMap().value(u"label"_s).toString();
             m_cursor = int(m_input.size());
             m_placeSelected = -1;
             m_placesClosed = true;
+            m_places.clear();
             Q_EMIT changed();
             return true;
         }
         if (key == u"Escape") {
             m_placeSelected = -1;
             m_placesClosed = true;
+            m_places.clear();
             Q_EMIT changed();
             return true;
         }
@@ -620,6 +628,9 @@ bool TuiState::pressTyping(const QString &key)
     QStringList &history =
         m_history[m_typing == Typing::Field ? 100 + int(field()) : int(m_typing)];
 
+    // Leaving a field asks OpenStreetMap nothing more about what was typed in it.
+    if (key == u"Escape" || key == u"Enter")
+        m_places.clear();
     if (key == u"Escape") {
         // A field given up on goes back to the fields.
         m_mode = m_typing == Typing::Field ? Mode::Editing : Mode::Browse;
