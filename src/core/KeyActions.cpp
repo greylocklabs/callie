@@ -19,7 +19,14 @@ KeyAction act(const QString &id, const QString &label, const QString &group,
               const QVariantList &standard, const QString &vi, const QString &leader,
               bool inCard = false, KeyAction::Where where = KeyAction::Where::Both)
 {
-    return {id, label, group, standard, vi, leader, inCard, where};
+    return {id, label, group, standard, vi, leader, inCard, where, {}};
+}
+
+/// `action`, with `brief` for hints with little room.
+KeyAction briefly(KeyAction action, const QString &brief)
+{
+    action.brief = brief;
+    return action;
 }
 
 } // namespace
@@ -61,12 +68,23 @@ QList<KeyAction> keyActions()
             false, W::App),
         act(u"bottom"_s, KeyActions::tr("Go to the end of the day"), u"views"_s, {}, u"G"_s, {},
             false, W::App),
-        act(u"dayView"_s, KeyActions::tr("Day view"), u"views"_s, {u"Ctrl+1"_s}, {}, u"d"_s),
-        act(u"weekView"_s, KeyActions::tr("Week view"), u"views"_s, {u"Ctrl+2"_s}, {}, u"w"_s),
-        act(u"monthView"_s, KeyActions::tr("Month view"), u"views"_s, {u"Ctrl+3"_s}, {}, u"m"_s),
-        act(u"agendaView"_s, KeyActions::tr("Agenda view"), u"views"_s, {u"Ctrl+4"_s}, {}, u"a"_s),
-        act(u"invites"_s, KeyActions::tr("Show invitations"), u"general"_s, {}, {}, u"i"_s),
-        act(u"refresh"_s, KeyActions::tr("Sync now"), u"general"_s, {int(K::Refresh)}, {}, u"r"_s),
+        briefly(
+            act(u"dayView"_s, KeyActions::tr("Day view"), u"views"_s, {u"Ctrl+1"_s}, {}, u"d"_s),
+            KeyActions::tr("day")),
+        briefly(
+            act(u"weekView"_s, KeyActions::tr("Week view"), u"views"_s, {u"Ctrl+2"_s}, {}, u"w"_s),
+            KeyActions::tr("week")),
+        briefly(act(u"monthView"_s, KeyActions::tr("Month view"), u"views"_s, {u"Ctrl+3"_s}, {},
+                    u"m"_s),
+                KeyActions::tr("month")),
+        briefly(act(u"agendaView"_s, KeyActions::tr("Agenda view"), u"views"_s, {u"Ctrl+4"_s}, {},
+                    u"a"_s),
+                KeyActions::tr("agenda")),
+        briefly(act(u"invites"_s, KeyActions::tr("Show invitations"), u"general"_s, {}, {}, u"i"_s),
+                KeyActions::tr("invites")),
+        briefly(act(u"refresh"_s, KeyActions::tr("Sync now"), u"general"_s, {int(K::Refresh)}, {},
+                    u"r"_s),
+                KeyActions::tr("sync")),
         act(u"settings"_s, KeyActions::tr("Settings"), u"general"_s,
             {int(K::Preferences), u"Ctrl+,"_s}, {}, u"s"_s, false, W::App),
         act(u"help"_s, KeyActions::tr("Keyboard shortcuts"), u"general"_s, {int(K::HelpContents)},
@@ -84,8 +102,9 @@ QList<KeyAction> keyActions()
             false, W::Terminal),
         act(u"nextDay"_s, KeyActions::tr("Event on the day after"), u"views"_s, {}, u"L"_s, {},
             false, W::Terminal),
-        act(u"toggleGrid"_s, KeyActions::tr("Grid or lists"), u"views"_s, {}, {}, u"g"_s, false,
-            W::Terminal),
+        briefly(act(u"toggleGrid"_s, KeyActions::tr("Grid or lists"), u"views"_s, {}, {}, u"g"_s,
+                    false, W::Terminal),
+                KeyActions::tr("grid")),
         // The terminal calendar's own.
         act(u"nextView"_s, KeyActions::tr("Next view"), u"views"_s, {}, u"Tab"_s, {}, false,
             W::Terminal),

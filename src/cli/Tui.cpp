@@ -614,8 +614,9 @@ QString leaderHint(int room)
     for (const KeyAction &action : keyActionsFor(KeyAction::Where::Terminal)) {
         if (action.inCard || action.leader.isEmpty())
             continue;
-        const QString part = action.leader + u' ' + action.label.toLower();
-        const QString longer = hint.isEmpty() ? part : hint + u"   "_s + part;
+        const QString part =
+            action.leader + u' ' + (action.brief.isEmpty() ? action.label.toLower() : action.brief);
+        const QString longer = hint.isEmpty() ? part : hint + u"  "_s + part;
         if (longer.size() > room)
             break;
         hint = longer;

@@ -248,16 +248,16 @@ void TestTui::leaderHintListsEveryLeaderKey()
                                       .split(u'\n', Qt::SkipEmptyParts);
         return lines.isEmpty() ? QString() : lines.last();
     };
-    // Every key the leader takes in the terminal, the views and the rest.
-    const QString wide = footer(200);
-    for (const QString &part : {u"d day view"_s, u"a agenda view"_s, u"i show invitations"_s,
-                                u"r sync now"_s, u"g grid or lists"_s})
+    // Every key the leader takes in the terminal, the views and the rest, in 80 columns.
+    const QString wide = footer(80);
+    for (const QString &part :
+         {u"d day"_s, u"a agenda"_s, u"i invites"_s, u"r sync"_s, u"g grid"_s})
         QVERIFY2(wide.contains(part), qPrintable(wide));
     // Narrow, it shortens rather than run off the line.
-    const QString narrow = footer(60);
-    QVERIFY2(narrow.contains(u"d day view"_s), qPrintable(narrow));
-    QVERIFY2(!narrow.contains(u"grid or lists"_s), qPrintable(narrow));
-    QVERIFY(narrow.trimmed().size() <= 60);
+    const QString narrow = footer(40);
+    QVERIFY2(narrow.contains(u"d day"_s), qPrintable(narrow));
+    QVERIFY2(!narrow.contains(u"g grid"_s), qPrintable(narrow));
+    QVERIFY(narrow.trimmed().size() <= 40);
 }
 
 void TestTui::viewsCoverTheirDays()
