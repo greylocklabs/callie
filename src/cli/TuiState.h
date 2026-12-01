@@ -118,6 +118,8 @@ public:
     [[nodiscard]] QString syncStatus() const;
     [[nodiscard]] bool syncFailed() const;
     [[nodiscard]] bool quitRequested() const { return m_quit; }
+    /// Whether it quit for settings.ini to be edited, which `:settings` asks.
+    [[nodiscard]] bool editSettingsRequested() const { return m_editSettings; }
 
     /// A key typed: a character, or Left, Right, Up, Down, Home, End, Enter,
     /// Escape or Tab. Returns whether it did anything.
@@ -195,6 +197,7 @@ private:
     int m_selected = -1;
     bool m_help = false;
     bool m_quit = false;
+    bool m_editSettings = false;
     QString m_pending;
     Mode m_mode = Mode::Browse;
     Typing m_typing = Typing::NewEvent;
