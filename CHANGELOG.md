@@ -9,6 +9,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - In the terminal calendar, moving an event to another calendar keeps its form open on the event
   where it went, rather than closing it once the move is sent.
+- Searching in the terminal calendar keeps up with typing: it reads the calendars once as the
+  search opens, rather than again at every key.
 
 ## 0.7.8 - 2026-11-29
 

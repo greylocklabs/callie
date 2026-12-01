@@ -61,6 +61,19 @@ public:
     }
 };
 
+/// Counts how often the calendars are read.
+class CountingSource : public SampleSource
+{
+public:
+    QList<Event> eventsBetween(const QDateTime &from, const QDateTime &to,
+                               const QTimeZone &tz) const override
+    {
+        ++reads;
+        return SampleSource::eventsBetween(from, to, tz);
+    }
+    mutable int reads = 0;
+};
+
 class TestTui : public QObject
 {
     Q_OBJECT
@@ -104,6 +117,7 @@ private Q_SLOTS:
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
     void forgetsAMoveOnceItSettles();
+    void searchReadsTheCalendarsOnce();
     void runsCommandsAfterAColon();
     void goesToADate();
     void countsRepeatMoves();
@@ -1218,6 +1232,22 @@ void TestTui::forgetsAMoveOnceItSettles()
     state.press(u"Enter"_s);
     QCOMPARE(state.mode(), TuiState::Mode::Browse);
     m_queue->setNow([] { return kNow; });
+}
+
+void TestTui::searchReadsTheCalendarsOnce()
+{
+    CountingSource source;
+    source.setNow([] { return kNow; });
+    TuiState state(source, *m_settings, [] { return kNow; });
+    state.press(u"/"_s);
+    QCOMPARE(state.mode(), TuiState::Mode::Typing);
+    const int opened = source.reads;
+    for (const QChar c : u"Dentist"_s)
+        state.press(QString(c));
+    // Each key matches what was read as the search opened.
+    QCOMPARE(source.reads, opened);
+    QVERIFY(!state.found().isEmpty());
+    QCOMPARE(state.found().first().summary, u"Dentist"_s);
 }
 
 void TestTui::completesCalendarNames()

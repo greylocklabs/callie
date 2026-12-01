@@ -127,6 +127,12 @@ public:
 
     /// What search() and invites() list, for the TUI to show its own way.
     [[nodiscard]] QList<Event> found(const QStringList &words) const;
+    /// What search() looks through: the shown calendars' events, a year either side of now.
+    [[nodiscard]] QList<Event> searchable() const;
+    /// Those of `events` with every one of `words`, each repeating event once, as search() lists
+    /// them.
+    [[nodiscard]] static QList<Event> found(const QList<Event> &events, const QStringList &words,
+                                            const QDateTime &now);
     [[nodiscard]] QList<Event> waitingInvites() const;
 
     /// The id the commands take: the calendar, a slash, and the event.
