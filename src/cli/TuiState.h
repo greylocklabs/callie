@@ -232,6 +232,8 @@ private:
         QDateTime start;
         Event seen;
         QDateTime seenAt;
+        /// When it was asked for, as it is forgotten once it has had time to settle.
+        QDateTime asked;
     };
     std::optional<Moving> m_moving;
     /// How long an event being moved may be missing before its fields close.
