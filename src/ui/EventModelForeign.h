@@ -1,11 +1,11 @@
 #pragma once
 
-#include "PlaceSearch.h"
 #include "callie/CalendarSource.h"
 #include "callie/ContactBook.h"
 #include "callie/EventModel.h"
 #include "callie/InvitesModel.h"
 #include "callie/MonthModel.h"
+#include "callie/PlaceSearch.h"
 #include "callie/SearchModel.h"
 #include "callie/Settings.h"
 #include "callie/TodayModel.h"

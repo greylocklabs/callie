@@ -2,8 +2,8 @@
 #include "EventActions.h"
 #include "EventModelForeign.h"
 #include "FakeHttpServer.h"
-#include "PlaceSearch.h"
 #include "ReleaseInfo.h"
+#include "callie/PlaceSearch.h"
 
 #include "callie/ContactBook.h"
 #include "callie/SampleSource.h"

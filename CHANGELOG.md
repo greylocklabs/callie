@@ -10,6 +10,9 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - `n` in the terminal calendar opens a box over the calendar for the new event's line, wrapping as
   it grows, with the title, day, time, place and calendar Callie reads from it as you type. Enter
   makes it and lists its fields; `:add` still makes one straight away.
+- Typing an event's place in the terminal calendar offers places under it, as vim offers words: your
+  own events' places first, then OpenStreetMap's once three letters are typed, when Settings allows
+  it. Tab or Ctrl+N goes down them, Shift+Tab or Ctrl+P back up, Enter or Ctrl+Y takes one.
 - The terminal calendar can open on the day, week, month or agenda: Settings, Keyboard, Terminal
   calendar, beside its hour grid switch, or `terminal/view` in `settings.ini`.
 - The leader's hint in the terminal calendar lists every key it takes, invitations, sync and the

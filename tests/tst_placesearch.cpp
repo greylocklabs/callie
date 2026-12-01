@@ -1,5 +1,5 @@
 #include "FakeHttpServer.h"
-#include "PlaceSearch.h"
+#include "callie/PlaceSearch.h"
 #include "callie/SampleSource.h"
 
 #include <QJsonArray>

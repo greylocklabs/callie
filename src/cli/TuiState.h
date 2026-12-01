@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callie/CalendarSource.h"
+#include "callie/PlaceSearch.h"
 #include "callie/QuickAdd.h"
 
 #include <QDate>
@@ -96,6 +97,11 @@ public:
     [[nodiscard]] EventDraft quickAddDraft() const;
     /// The name of the calendar a new event goes in.
     [[nodiscard]] QString newEventCalendar() const;
+    /// The OpenStreetMap server Where asks for places, while Settings allows it; none in tests.
+    void setPlaceServer(const QUrl &server);
+    /// Places offered under Where while it is typed, as {label, past}, and the one chosen, or -1.
+    [[nodiscard]] QVariantList places() const;
+    [[nodiscard]] int placeSelected() const { return m_placeSelected; }
     /// The commands `:` takes, in the order Tab offers them.
     [[nodiscard]] static QStringList commandNames();
     [[nodiscard]] Field field() const { return fields().at(m_field); }
@@ -203,6 +209,11 @@ private:
     bool m_help = false;
     bool m_quit = false;
     bool m_editSettings = false;
+    PlaceSearch m_places;
+    QUrl m_placeServer;
+    int m_placeSelected = -1;
+    /// The menu of places was put away with Esc, until the line changes.
+    bool m_placesClosed = false;
     QString m_pending;
     Mode m_mode = Mode::Browse;
     Typing m_typing = Typing::NewEvent;
