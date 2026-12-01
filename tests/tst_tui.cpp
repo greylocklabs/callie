@@ -85,6 +85,7 @@ private Q_SLOTS:
     void opensOnTheChosenView();
     void keysMoveAroundAsInTheApp();
     void viewsCoverTheirDays();
+    void leaderHintListsEveryLeaderKey();
     void hiddenCalendarsStayHidden();
     void daysAreTheSettingsZones();
     void syncStatusRedraws();
@@ -236,6 +237,27 @@ void TestTui::keysMoveAroundAsInTheApp()
     QVERIFY(!m_state->helpShown());
     m_state->press(u"q"_s);
     QVERIFY(m_state->quitRequested());
+}
+
+void TestTui::leaderHintListsEveryLeaderKey()
+{
+    m_state->press(m_settings->leaderKey());
+    QCOMPARE(m_state->pending(), u"leader"_s);
+    const auto footer = [this](int width) {
+        const QStringList lines = renderTui(*m_state, *m_settings, Palette::forTheme({}), width, 30)
+                                      .split(u'\n', Qt::SkipEmptyParts);
+        return lines.isEmpty() ? QString() : lines.last();
+    };
+    // Every key the leader takes in the terminal, the views and the rest.
+    const QString wide = footer(200);
+    for (const QString &part : {u"d day view"_s, u"a agenda view"_s, u"i show invitations"_s,
+                                u"r sync now"_s, u"g grid or lists"_s})
+        QVERIFY2(wide.contains(part), qPrintable(wide));
+    // Narrow, it shortens rather than run off the line.
+    const QString narrow = footer(60);
+    QVERIFY2(narrow.contains(u"d day view"_s), qPrintable(narrow));
+    QVERIFY2(!narrow.contains(u"grid or lists"_s), qPrintable(narrow));
+    QVERIFY(narrow.trimmed().size() <= 60);
 }
 
 void TestTui::viewsCoverTheirDays()

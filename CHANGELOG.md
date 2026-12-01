@@ -9,6 +9,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - The terminal calendar can open on the day, week, month or agenda: Settings, Keyboard, Terminal
   calendar, beside its hour grid switch, or `terminal/view` in `settings.ini`.
+- The leader's hint in the terminal calendar lists every key it takes, invitations, sync and the
+  hour grid among them, and shortens on a narrow terminal.
 
 ### Fixed
 
