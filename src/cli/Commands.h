@@ -137,6 +137,9 @@ public:
 
     /// The id the commands take: the calendar, a slash, and the event.
     [[nodiscard]] static QString reference(const Event &event);
+    /// The calendar `wanted` names, by id or name, if it takes new events; with none wanted, the
+    /// one new events go in.
+    [[nodiscard]] QString writableCalendar(const QString &wanted) const;
 
 private:
     /// The calendars the user hides.
@@ -146,7 +149,6 @@ private:
     [[nodiscard]] std::optional<Event> find(const QString &id);
     [[nodiscard]] std::optional<EditScope> scopeOf(const QString &scope);
     void print(const QList<Event> &events, bool json, bool byDay);
-    [[nodiscard]] QString writableCalendar(const QString &wanted) const;
     void report(const Outcome &outcome, const Done &done);
 
     CalendarSource &m_source;

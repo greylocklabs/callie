@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callie/CalendarSource.h"
+#include "callie/QuickAdd.h"
 
 #include <QDate>
 #include <QHash>
@@ -91,6 +92,10 @@ public:
     /// The event being changed, while its fields are listed, and which field is selected.
     [[nodiscard]] std::optional<Event> editing() const;
     [[nodiscard]] static QList<Field> fields();
+    /// What the quick add box reads from the line typed, as `callie add` would make it.
+    [[nodiscard]] EventDraft quickAddDraft() const;
+    /// The name of the calendar a new event goes in.
+    [[nodiscard]] QString newEventCalendar() const;
     /// The commands `:` takes, in the order Tab offers them.
     [[nodiscard]] static QStringList commandNames();
     [[nodiscard]] Field field() const { return fields().at(m_field); }
