@@ -34,6 +34,9 @@ class ReleaseInfo : public QObject
     Q_PROPERTY(QUrl source READ source CONSTANT)
     /// Every version's notes.
     Q_PROPERTY(QUrl history READ history CONSTANT)
+    /// What settings.ini can hold, as this version reads it: at its tag, or main for a
+    /// development build.
+    Q_PROPERTY(QUrl settingsFormat READ settingsFormat CONSTANT)
     /// Where to support Callie's development.
     Q_PROPERTY(QUrl support READ support CONSTANT)
     /// A development build, kept apart from an installed Callie.
@@ -57,6 +60,7 @@ public:
     [[nodiscard]] QUrl terms() const;
     [[nodiscard]] QUrl source() const;
     [[nodiscard]] QUrl support() const;
+    [[nodiscard]] QUrl settingsFormat() const;
     [[nodiscard]] bool devel() const;
     [[nodiscard]] bool flatpak() const;
     [[nodiscard]] QUrl history() const;

@@ -93,6 +93,12 @@ QUrl ReleaseInfo::support() const
     return greylock::releases::supportPage();
 }
 
+QUrl ReleaseInfo::settingsFormat() const
+{
+    const QString ref = devel() ? u"main"_s : u"v"_s + version();
+    return QUrl(u"https://github.com/greylocklabs/callie/blob/"_s + ref + u"/docs/SETTINGS.md"_s);
+}
+
 QUrl ReleaseInfo::history() const
 {
     return QUrl(u"https://github.com/greylocklabs/callie/blob/main/CHANGELOG.md"_s);
