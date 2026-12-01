@@ -1787,10 +1787,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>d day   w week   m month   a agenda</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New event: </source>
         <translation type="unfinished"></translation>
     </message>

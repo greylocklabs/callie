@@ -607,6 +607,22 @@ QString keysFor(const TuiState &state)
     return QObject::tr("? keys   q quit");
 }
 
+/// What the keys after the leader do, from the keys' table, as many as fit in `room` cells.
+QString leaderHint(int room)
+{
+    QString hint;
+    for (const KeyAction &action : keyActionsFor(KeyAction::Where::Terminal)) {
+        if (action.inCard || action.leader.isEmpty())
+            continue;
+        const QString part = action.leader + u' ' + action.label.toLower();
+        const QString longer = hint.isEmpty() ? part : hint + u"   "_s + part;
+        if (longer.size() > room)
+            break;
+        hint = longer;
+    }
+    return hint;
+}
+
 Element footer(const TuiState &state, const Look &look)
 {
     using namespace ftxui;
@@ -620,8 +636,8 @@ Element footer(const TuiState &state, const Look &look)
     if (state.count() > 0)
         left = label(QString::number(state.count())) | bold | color(rgb(look.c.accent));
     if (state.pending() == u"leader")
-        left =
-            label(QObject::tr("d day   w week   m month   a agenda")) | color(rgb(look.c.accent));
+        left = label(leaderHint(look.width - int(keysFor(state).size()) - 2)) |
+               color(rgb(look.c.accent));
     if (state.mode() == TuiState::Mode::Typing) {
         QString prompt;
         switch (state.typing()) {
