@@ -142,6 +142,7 @@ private Q_SLOTS:
     void changesGoOutInOrder();
     void passingFailuresAreTriedAgain();
     void seriesMovesOnItsOwnClock();
+    void seriesWithoutAZoneMovesOnItsShownClock();
     void allDaySeriesMovesByWholeDays();
     void anEventMovedInFromOtherDaysShowsAtOnce();
     void editsShowAtOnceAndSurviveARestart();
@@ -418,6 +419,37 @@ void TestQueuedSource::seriesMovesOnItsOwnClock()
     // Still 10:00 in Berlin, though Berlin's offset changed in between.
     QCOMPARE(starts, (QList<QDateTime>{QDateTime(QDate(2026, 3, 29), QTime(10, 0), berlin),
                                        QDateTime(QDate(2026, 3, 31), QTime(10, 0), berlin)}));
+}
+
+void TestQueuedSource::seriesWithoutAZoneMovesOnItsShownClock()
+{
+    // A series with no zone of its own, at 10:00 UTC, across New York's spring change, which is
+    // the system's zone here: it moves on the clock it is shown in, not the system's.
+    const auto run = [](int day) {
+        Event e;
+        e.uid = u"run"_s;
+        e.eventId = u"run_"_s + QString::number(day);
+        e.seriesId = u"run"_s;
+        e.summary = u"Run"_s;
+        e.calendarId = u"work"_s;
+        e.start = QDateTime(QDate(2026, 3, day), QTime(10, 0), QTimeZone::UTC);
+        e.end = e.start.addSecs(3600);
+        return e;
+    };
+    m_server.events = {run(7), run(9)};
+    m_server.hold = true;
+    auto source = make();
+    const QDateTime sunday(QDate(2026, 3, 8), QTime(10, 0), QTimeZone::UTC);
+    source->moveEvent(run(7), sunday, sunday.addSecs(3600), true, [](const QString &) {});
+
+    const QDateTime from(QDate(2026, 3, 6), QTime(0, 0), QTimeZone::UTC);
+    QList<QDateTime> starts;
+    for (const Event &e : source->eventsBetween(from, from.addDays(7), QTimeZone::UTC))
+        starts << e.start.toUTC();
+    std::sort(starts.begin(), starts.end());
+    QCOMPARE(starts,
+             (QList<QDateTime>{QDateTime(QDate(2026, 3, 8), QTime(10, 0), QTimeZone::UTC),
+                               QDateTime(QDate(2026, 3, 10), QTime(10, 0), QTimeZone::UTC)}));
 }
 
 void TestQueuedSource::editsShowAtOnceAndSurviveARestart()

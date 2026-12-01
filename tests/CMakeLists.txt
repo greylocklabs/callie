@@ -57,6 +57,9 @@ add_test(NAME tst_import_America_Los_Angeles COMMAND tst_import)
 set_tests_properties(tst_import_America_Los_Angeles PROPERTIES
     ENVIRONMENT "TZ=America/Los_Angeles;QT_QPA_PLATFORM=offscreen")
 callie_add_test(tst_queuedsource)
+# The system's zone apart from UTC, which events without a zone of their own must not fall into.
+set_tests_properties(tst_queuedsource PROPERTIES ENVIRONMENT
+    "TZ=America/New_York;QT_QPA_PLATFORM=offscreen;CALLIE_FLATPAK=0")
 callie_add_test(tst_applyedit)
 callie_add_test(tst_repeat)
 callie_add_test(tst_places)
