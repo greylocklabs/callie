@@ -51,7 +51,7 @@ QJsonValue timeJson(const QDateTime &time)
 QDateTime timeFrom(const QJsonValue &value)
 {
     const QDateTime at = QDateTime::fromString(value[u"at"].toString(), Qt::ISODateWithMs);
-    const QTimeZone zone(value[u"zone"].toString().toUtf8());
+    const QTimeZone zone = Times::zoneNamed(value[u"zone"].toString());
     return zone.isValid() ? at.toTimeZone(zone) : at;
 }
 
