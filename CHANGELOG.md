@@ -3,6 +3,13 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixed
+
+- In the terminal calendar, moving an event to another calendar keeps its form open on the event
+  where it went, rather than closing it once the move is sent.
+
 ## 0.7.8 - 2026-11-29
 
 ### Added
