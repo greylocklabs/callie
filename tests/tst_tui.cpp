@@ -82,6 +82,7 @@ private Q_SLOTS:
     void initTestCase() { QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates)); }
     void init();
     void startsOnTodayAtWhatIsNext();
+    void opensOnTheChosenView();
     void keysMoveAroundAsInTheApp();
     void viewsCoverTheirDays();
     void hiddenCalendarsStayHidden();
@@ -173,6 +174,19 @@ QStringList TestTui::summaries() const
 QString TestTui::selected() const
 {
     return m_state->selected() < 0 ? QString() : m_state->events().at(m_state->selected()).summary;
+}
+
+void TestTui::opensOnTheChosenView()
+{
+    // As Settings chooses it, apart from the app's last view.
+    m_settings->setView(u"month"_s);
+    m_settings->setTerminalView(u"agenda"_s);
+    TuiState agenda(*m_queue, *m_settings, [] { return kNow; });
+    QCOMPARE(agenda.view(), TuiState::View::Agenda);
+    m_settings->setTerminalView(u"week"_s);
+    TuiState week(*m_queue, *m_settings, [] { return kNow; });
+    QCOMPARE(week.view(), TuiState::View::Week);
+    QVERIFY(!week.events().isEmpty());
 }
 
 void TestTui::startsOnTodayAtWhatIsNext()

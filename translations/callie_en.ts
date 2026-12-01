@@ -2746,6 +2746,34 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Terminal calendar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Month</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agenda</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show days and weeks as an hour grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For callie tui, or callie alone in a terminal.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Working hours</source>
         <translation type="unfinished"></translation>
     </message>

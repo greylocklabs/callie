@@ -61,6 +61,7 @@ void TestSettings::defaultsWithoutAFile()
     QVERIFY(settings.dimPast());
     QVERIFY(!settings.widenToday());
     QVERIFY(!settings.terminalGrid());
+    QCOMPARE(settings.terminalView(), u"day"_s);
     QVERIFY(settings.hiddenCalendars().isEmpty());
     QCOMPARE(settings.view(), u"week"_s);
     QVERIFY(settings.lastSeenVersion().isEmpty());
@@ -83,6 +84,8 @@ void TestSettings::choicesSurviveARestart()
         settings.setCalendarVisible(u"google/me/work"_s, false);
         settings.setAccountCollapsed(u"me@example.com"_s, true);
         settings.setTheme(u"/home/me/.config/callie/themes/mine.toml"_s);
+        settings.setTerminalView(u"agenda"_s);
+        settings.setTerminalView(u"year"_s);
         settings.setView(u"month"_s);
         settings.setView(u"year"_s);
         settings.setDefaultCalendar(u"google/me/work"_s);
@@ -106,6 +109,7 @@ void TestSettings::choicesSurviveARestart()
     QVERIFY(!settings.dimPast());
     QVERIFY(settings.widenToday());
     QVERIFY(settings.terminalGrid());
+    QCOMPARE(settings.terminalView(), u"agenda"_s);
     QCOMPARE(settings.hiddenCalendars(), QStringList{u"google/me/work"_s});
     QCOMPARE(settings.collapsedAccounts(), QStringList{u"me@example.com"_s});
     QCOMPARE(settings.theme(), u"/home/me/.config/callie/themes/mine.toml"_s);
@@ -442,6 +446,7 @@ void TestSettings::resetForgetsEverything()
     Settings settings(path());
     settings.setWidenToday(true);
     settings.setTerminalGrid(true);
+    settings.setTerminalView(u"month"_s);
     settings.setTimeZoneId(u"Asia/Tokyo"_s);
     settings.setTheme(u"/somewhere/mine.toml"_s);
     settings.setDefaultCalendar(u"google/me/work"_s);
@@ -466,6 +471,7 @@ void TestSettings::resetForgetsEverything()
     QCOMPARE(widen.size(), 1);
     QVERIFY(!settings.terminalGrid());
     QCOMPARE(grid.size(), 1);
+    QCOMPARE(settings.terminalView(), u"day"_s);
     QVERIFY(settings.callCard());
     QCOMPARE(callCard.size(), 1);
     QCOMPARE(declined.size(), 0);
