@@ -42,6 +42,13 @@
   </categories>
 
   <releases>
+    <release version="0.7.10" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Callie is packaged for Manjaro: a build of its own, callie-manjaro-*.pkg.tar.zst, as Manjaro holds Arch's libraries back and Arch's package may not run there. The install script takes it and Manjaro's section of the Greylock Labs pacman repository, and callie upgrade updates it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.9" date="2026-12-01">
       <description>
         <ul>
