@@ -171,12 +171,18 @@ expect arch "pacman -U --noconfirm ./callie-0.2.1-1-x86_64.pkg.tar.zst"
 expect arch "would add the Greylock Labs repository: /etc/pacman.conf"
 expect arch "trusting key 09361156310986845012EA9E3E6A2C1FAFEEECEC"
 refuse arch "debug"
+# Manjaro's build is not Arch's.
+refuse arch "manjaro"
 installs_on ID=endeavouros ID_LIKE=arch 'PRETTY_NAME="EndeavourOS"'
 expect_status endeavouros 0
 expect endeavouros "pacman -U --noconfirm"
+# Manjaro's own build, and its own section of the pacman repository.
 installs_on ID=manjaro ID_LIKE=arch 'PRETTY_NAME="Manjaro Linux"'
-expect_status manjaro 1
-expect manjaro "Manjaro Linux is not one Callie ships packages for."
+expect_status manjaro 0
+expect manjaro "/v0.2.1/callie-manjaro-0.2.1-1-x86_64.pkg.tar.zst"
+expect manjaro "sha256 7777777777777777777777777777777777777777777777777777777777777777"
+expect manjaro "pacman -U --noconfirm ./callie-manjaro-0.2.1-1-x86_64.pkg.tar.zst"
+expect manjaro "https://packages.greylocklabs.org/manjaro/greylocklabs.conf"
 
 # The repository is added once: not again when its files are all there.
 mkdir -p "$tmp/root/etc/yum.repos.d" "$tmp/root/usr/share/keyrings"

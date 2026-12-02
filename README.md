@@ -15,7 +15,8 @@ for teaching me that Linux calendars don't have to stink!
 
 ## Installation
 
-On Fedora 44 or later, Debian 13 (trixie) or later, Ubuntu 26.04 or later, or Arch Linux, on x86_64:
+On Fedora 44 or later, Debian 13 (trixie) or later, Ubuntu 26.04 or later, Arch Linux and systems
+like it, such as CachyOS, or Manjaro, on x86_64:
 
 ```sh
 curl -fsSL https://callieapp.org/install.sh | sh
@@ -55,6 +56,9 @@ sudo pacman-key --lsign-key 09361156310986845012EA9E3E6A2C1FAFEEECEC
 curl -fsSL https://packages.greylocklabs.org/arch/greylocklabs.conf | sudo tee -a /etc/pacman.conf
 sudo pacman -Syu callie
 ```
+
+On Manjaro, the same with `manjaro/greylocklabs.conf` in place of `arch/greylocklabs.conf`, for the
+packages built against Manjaro's own libraries.
 
 The packages can also be downloaded from the release and installed by hand.
 

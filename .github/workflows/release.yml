@@ -1,7 +1,7 @@
 name: Release
 
 # A pushed vX.Y.Z tag publishes a release: the source tarball, .deb, .rpm and
-# Arch packages, and the notes from CHANGELOG.md, and updates the AUR. Pull requests that touch packaging,
+# Arch and Manjaro packages, and the notes from CHANGELOG.md, and updates the AUR. Pull requests that touch packaging,
 # and runs started by hand, build the same files without publishing; other pull
 # requests skip the builds, and the packages job passes for them.
 
@@ -184,13 +184,23 @@ jobs:
           if-no-files-found: error
 
   # The Arch package, from the AUR's PKGBUILD built against this source, and the
-  # PKGBUILDs the AUR gets. Arch moves quickly, so a failure here does not hold
-  # back the release; it goes out without an Arch package.
+  # PKGBUILDs the AUR gets; and the same PKGBUILD built on Manjaro, whose libraries
+  # lag Arch's, as callie-manjaro-*. Arch moves quickly, so a failure here does not
+  # hold back the release; it goes out without an Arch package.
   arch:
     needs: [changes, source]
     if: needs.changes.outputs.arch == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: arch
+            image: archlinux:latest
+          - name: manjaro
+            image: manjarolinux/base:latest
+    name: arch (${{ matrix.name }})
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
 
@@ -234,15 +244,23 @@ jobs:
           sudo -u builder --preserve-env=CALLIE_GOOGLE_CLIENT_ID,CALLIE_GOOGLE_CLIENT_SECRET,CALLIE_REQUIRE_GOOGLE_CLIENT \
             makepkg --syncdeps --noconfirm
           mkdir "$GITHUB_WORKSPACE/pkg"
-          cp "callie-$version"-*-x86_64.pkg.tar.zst "$GITHUB_WORKSPACE/pkg/"
+          for file in "callie-$version"-*-x86_64.pkg.tar.zst; do
+            # The package is still callie; only Manjaro's file is named apart, as Ubuntu's deb is.
+            if [ "${{ matrix.name }}" = manjaro ]; then
+              cp "$file" "$GITHUB_WORKSPACE/pkg/callie-manjaro-${file#callie-}"
+            else
+              cp "$file" "$GITHUB_WORKSPACE/pkg/"
+            fi
+          done
 
       - uses: actions/upload-artifact@v7
         with:
-          name: arch
+          name: ${{ matrix.name }}
           path: pkg/*.pkg.tar.zst
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
+        if: matrix.name == 'arch'
         with:
           name: aur
           path: aur
