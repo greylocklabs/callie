@@ -3,6 +3,14 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Added
+
+- Callie is packaged for Manjaro: a build of its own, `callie-manjaro-*.pkg.tar.zst`, as Manjaro
+  holds Arch's libraries back and Arch's package may not run there. The install script takes it
+  and Manjaro's section of the Greylock Labs pacman repository, and `callie upgrade` updates it.
+
 ## 0.7.9 - 2026-12-01
 
 ### Added
