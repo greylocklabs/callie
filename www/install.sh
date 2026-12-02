@@ -6,8 +6,9 @@
 #
 # Installs the latest release's package with the system's package manager, on
 # the systems Callie ships packages for: Fedora 44 or later, Debian 13 (trixie)
-# or later, Ubuntu 26.04 or later, and Arch Linux and the systems built on it
-# other than Manjaro, on x86_64. Anything else stops before changing anything.
+# or later, Ubuntu 26.04 or later, Arch Linux and the systems built on it, and
+# Manjaro, with a build of its own, on x86_64. Anything else stops before
+# changing anything.
 # Run again, it updates Callie, or says it is up to date without downloading.
 # It also adds the Greylock Labs dnf, apt or pacman repository, so later updates
 # come with the system's.
