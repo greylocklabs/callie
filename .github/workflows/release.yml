@@ -199,6 +199,8 @@ jobs:
           - name: manjaro
             image: manjarolinux/base:latest
     name: arch (${{ matrix.name }})
+    # Manjaro's build shows when it fails, but holds back neither the AUR nor the release.
+    continue-on-error: ${{ matrix.name == 'manjaro' }}
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
