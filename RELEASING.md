@@ -19,9 +19,9 @@ it drafted are then uncommitted, to commit and push before releasing again. The 
 to `main`, which repository admins may do.
 
 Pushing the tag runs the release workflow. It checks the versions again, builds the source tarball
-and the `.deb`, `.rpm` and Arch packages, and publishes a GitHub release with the notes from
-`CHANGELOG.md`. The Arch package does not hold the release back: when it fails, the release goes
-out without it. The [Greylock Labs repository](https://github.com/greylocklabs/packages) picks the
+and the `.deb`, `.rpm`, Arch and Manjaro packages, and publishes a GitHub release with the notes
+from `CHANGELOG.md`. The Arch and Manjaro packages do not hold the release back: when one fails,
+the release goes out without it. The [Greylock Labs repository](https://github.com/greylocklabs/packages) picks the
 packages up within the hour.
 
 The packages take the Google OAuth client from the repository's `CALLIE_GOOGLE_CLIENT_ID` and
