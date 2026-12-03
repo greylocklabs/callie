@@ -10,6 +10,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - The terminal calendar's `?` keys list lines up its descriptions after the longest key, with no
   divider between its columns, and its popups no longer pick up stray line ends from the view
   under them.
+- Moving through the terminal calendar's lists no longer shifts or squeezes the selected event's
+  title to show its place: what does not fit is cut off with "...", the same in every row.
 
 ## 0.7.11 - 2026-12-02
 

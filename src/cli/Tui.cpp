@@ -92,19 +92,32 @@ int timeWidth(const TuiState &state, const Look &look)
     return int(widest) + 2;
 }
 
+/// `text` in at most `width` cells, cut off with "..." when it does not fit.
+QString fitted(const QString &text, int width)
+{
+    if (text.size() <= width)
+        return text;
+    return width <= 3 ? QString(std::max(0, width), u'.') : text.left(width - 3) + u"..."_s;
+}
+
 Element eventRow(const TuiState &state, int index, int timeColumn, const Look &look)
 {
     using namespace ftxui;
     const Event &event = state.events().at(index);
     const bool selected = index == state.selected();
+    // Each part sized here rather than left for the layout to squeeze, so nothing moves as the
+    // selection passes: the title first, then the place in what room is left, each cut with "...".
+    // The page keeps a cell either side, the marker one more.
+    const int room = std::max(0, look.width - 3 - timeColumn);
+    const QString title = fitted(event.summary, std::max(0, room - 2));
+    const int left = room - int(title.size()) - 2;
+    const QString where = selected && !event.location.isEmpty() && left > 5
+                              ? u"  "_s + fitted(event.location, left - 2)
+                              : QString();
     Element row =
         hbox({marker(selected, look),
               label(when(event, look).leftJustified(timeColumn)) | color(rgb(look.c.textMuted)),
-              sticker(event, event.summary, look),
-              selected && !event.location.isEmpty()
-                  ? label(u"  "_s + event.location) | color(rgb(look.c.textFaint))
-                  : text(""),
-              filler()});
+              sticker(event, title, look), label(where) | color(rgb(look.c.textFaint)), filler()});
     if (event.end <= state.now())
         row = row | dim;
     return selected ? row | focus : row;

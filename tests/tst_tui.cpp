@@ -141,6 +141,7 @@ private Q_SLOTS:
     void setsRemindersAndATimeZoneInTheForm();
     void changesARepeatFromAnOccurrence();
     void callFieldIsTheEventsOwnCall();
+    void selectingARowNeverMovesItsTitle();
     void detailsOpenPlacesAndCopyLinks();
 
 private:
@@ -788,6 +789,53 @@ void TestTui::setsRemindersAndATimeZoneInTheForm()
     QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
     QCOMPARE(value(TuiState::Field::TimeZone), u"Asia/Tokyo"_s);
     QCOMPARE(m_state->editing()->start.toTimeZone(QTimeZone("Asia/Tokyo")).time(), QTime(16, 0));
+}
+
+void TestTui::selectingARowNeverMovesItsTitle()
+{
+    const auto event = [](const QString &id, int hour, const QString &summary,
+                          const QString &where) {
+        Event e;
+        e.calendarId = u"work"_s;
+        e.eventId = e.uid = id;
+        e.summary = summary;
+        e.location = where;
+        e.start = QDateTime(QDate(2026, 10, 7), QTime(hour, 0), QTimeZone::UTC);
+        e.end = e.start.addSecs(3600);
+        return e;
+    };
+    FixedSource source({event(u"a"_s, 9, u"Quarterly planning with the whole design team"_s,
+                              u"Ornithology Jazz Club, 6 Suydam St, Brooklyn, NY 11221"_s),
+                        event(u"b"_s, 11, u"Lunch"_s, u"Cafe"_s)});
+    TuiState state(source, *m_settings, [] { return kNow; });
+    const Palette palette = Palette::forTheme({});
+    for (const auto &[view, name] : {std::pair{u"day"_s, u"day"_s}, {u"agenda"_s, u"agenda"_s}}) {
+        if (view == u"agenda"_s)
+            state.press(m_settings->leaderKey()), state.press(u"a"_s);
+        state.press(u"g"_s);
+        state.press(u"g"_s);
+        const auto titleLine = [&](int width) {
+            for (const QString &line :
+                 renderTui(state, *m_settings, palette, width, 24).split(u'\n'))
+                if (line.contains(u"Quarterly"_s))
+                    return line;
+            return QString();
+        };
+        const auto at = [](const QString &line) { return line.indexOf(u"Quarterly"_s); };
+        // Narrow: the title is cut with "...", in the same place selected or not.
+        const QString chosen = titleLine(60);
+        QVERIFY2(chosen.contains(u"..."_s) && !chosen.contains(u"Ornithology"_s),
+                 qPrintable(chosen));
+        // Wide: the whole title, then the place cut off with "..." at the row's end.
+        const QString wide = titleLine(100);
+        QVERIFY2(wide.contains(u"Quarterly planning with the whole design team   Ornithology"_s) &&
+                     wide.trimmed().endsWith(u"..."_s),
+                 qPrintable(wide));
+        state.press(u"j"_s);
+        QCOMPARE(at(titleLine(60)), at(chosen));
+        QCOMPARE(at(titleLine(100)), at(wide));
+        QVERIFY(!titleLine(100).contains(u"Ornithology"_s));
+    }
 }
 
 void TestTui::callFieldIsTheEventsOwnCall()
