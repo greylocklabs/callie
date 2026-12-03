@@ -94,6 +94,7 @@ private Q_SLOTS:
     void syncStatusRedraws();
     void drawsInTheTheme();
     void headingsStayAsTheViewScrolls();
+    void shiftTabGoesBackThroughTheViews();
     void detailsAnswerAndTakeBack();
     void decliningAHiddenOneClosesItsDetails();
     void deletingCanBeTakenBack();
@@ -409,6 +410,20 @@ void TestTui::headingsStayAsTheViewScrolls()
     m_state->press(u"G"_s);
     drawn = renderTui(*m_state, *m_settings, palette, 96, 10);
     QVERIFY2(drawn.contains(u"Wed 7"_s), qPrintable(drawn));
+}
+
+void TestTui::shiftTabGoesBackThroughTheViews()
+{
+    QCOMPARE(m_state->view(), TuiState::View::Day);
+    m_state->press(u"Shift+Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Agenda);
+    m_state->press(u"Shift+Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Month);
+    m_state->press(u"Shift+Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Week);
+    // Tab undoes it.
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->view(), TuiState::View::Month);
 }
 
 bool TestTui::select(const QString &summary)

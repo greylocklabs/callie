@@ -396,6 +396,13 @@ bool TuiState::run(const QString &id)
                                         : View::Day);
         return true;
     }
+    if (id == u"previousView") {
+        setView(m_view == View::Day      ? View::Agenda
+                : m_view == View::Agenda ? View::Month
+                : m_view == View::Month  ? View::Week
+                                         : View::Day);
+        return true;
+    }
     if (id == u"invites") {
         showFound(tr("Invitations"),
                   ask([](const Commands &commands) { return commands.waitingInvites(); }));

@@ -108,6 +108,8 @@ QList<KeyAction> keyActions()
         // The terminal calendar's own.
         act(u"nextView"_s, KeyActions::tr("Next view"), u"views"_s, {}, u"Tab"_s, {}, false,
             W::Terminal),
+        act(u"previousView"_s, KeyActions::tr("Previous view"), u"views"_s, {}, u"Shift+Tab"_s, {},
+            false, W::Terminal),
         act(u"details"_s, KeyActions::tr("The event's details"), u"events"_s, {}, u"Enter"_s, {},
             false, W::Terminal),
         act(u"change"_s, KeyActions::tr("Change the event"), u"events"_s, {}, u"e"_s, {}, false,

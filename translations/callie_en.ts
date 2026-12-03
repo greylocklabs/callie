@@ -3951,6 +3951,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Previous view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The event&apos;s details</source>
         <translation type="unfinished"></translation>
     </message>
