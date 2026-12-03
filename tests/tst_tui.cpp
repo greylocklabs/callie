@@ -1582,6 +1582,14 @@ void TestTui::completesCommandsWithTab()
     QVERIFY2(drawn.contains(u" Commands "_s) && drawn.contains(u":agenda [days]"_s),
              qPrintable(drawn));
     m_state->press(u"Escape"_s);
+    // ? opens on the keys again, though a reminder closed it from the commands.
+    m_state->press(u"?"_s);
+    m_state->press(u"Tab"_s);
+    m_state->showEvent(m_state->events().first());
+    m_state->press(u"?"_s);
+    QVERIFY(m_state->helpShown());
+    QVERIFY(!m_state->helpCommands());
+    m_state->press(u"Escape"_s);
 }
 
 void TestTui::settingsCommandQuitsToEditTheFile()

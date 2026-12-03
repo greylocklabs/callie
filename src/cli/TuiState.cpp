@@ -1190,6 +1190,7 @@ void TuiState::remind(const Event &event)
 void TuiState::showEvent(const Event &event)
 {
     m_help = false;
+    m_helpCommands = false;
     jumpTo(event);
 }
 
