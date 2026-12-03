@@ -21,6 +21,7 @@
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/string.hpp>
 #include <ftxui/screen/terminal.hpp>
 
 using namespace Qt::StringLiterals;
@@ -92,12 +93,33 @@ int timeWidth(const TuiState &state, const Look &look)
     return int(widest) + 2;
 }
 
+/// How many terminal cells `text` takes: two for wide characters, as emoji and CJK.
+int cells(const QString &text)
+{
+    return ftxui::string_width(text.toStdString());
+}
+
 /// `text` in at most `width` cells, cut off with "..." when it does not fit.
 QString fitted(const QString &text, int width)
 {
-    if (text.size() <= width)
+    if (cells(text) <= width)
         return text;
-    return width <= 3 ? QString(std::max(0, width), u'.') : text.left(width - 3) + u"..."_s;
+    if (width <= 3)
+        return QString(std::max(0, width), u'.');
+    // Whole characters, a surrogate pair kept together, while they and the dots fit.
+    QString kept;
+    int used = 0;
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const qsizetype length = text.at(i).isHighSurrogate() && i + 1 < text.size() ? 2 : 1;
+        const QString character = text.mid(i, length);
+        const int wide = cells(character);
+        if (used + wide > width - 3)
+            break;
+        kept += character;
+        used += wide;
+        i += length - 1;
+    }
+    return kept + u"..."_s;
 }
 
 Element eventRow(const TuiState &state, int index, int timeColumn, const Look &look)
@@ -110,7 +132,7 @@ Element eventRow(const TuiState &state, int index, int timeColumn, const Look &l
     // The page keeps a cell either side, the marker one more.
     const int room = std::max(0, look.width - 3 - timeColumn);
     const QString title = fitted(event.summary, std::max(0, room - 2));
-    const int left = room - int(title.size()) - 2;
+    const int left = room - cells(title) - 2;
     const QString where = selected && !event.location.isEmpty() && left > 5
                               ? u"  "_s + fitted(event.location, left - 2)
                               : QString();
