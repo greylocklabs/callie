@@ -279,12 +279,17 @@ void TuiState::setView(View view)
 bool TuiState::press(const QString &key)
 {
     if (!m_whatsNewVersion.isEmpty()) {
+        const bool leader = std::exchange(m_whatsNewLeader, false);
         if (key == u"Escape" || key == u"q" || key == u"Enter") {
             m_whatsNewVersion.clear();
         } else if (key == u"j" || key == u"Down") {
-            m_whatsNewTop = std::min(m_whatsNewTop + 1, int(m_whatsNewNotes.count(u'\n')));
+            m_whatsNewTop = std::min(m_whatsNewTop + 1, m_whatsNewLastTop);
         } else if (key == u"k" || key == u"Up") {
             m_whatsNewTop = std::max(m_whatsNewTop - 1, 0);
+        } else if (key == m_settings.leaderKey()) {
+            m_whatsNewLeader = true;
+        } else if (leader && key == u"?") {
+            Q_EMIT openRequested(releaseNotesLink());
         } else {
             return false;
         }
@@ -840,6 +845,7 @@ void TuiState::offerWhatsNew(const QString &version, QByteArrayView changelog)
     m_whatsNewVersion = notes->version;
     m_whatsNewNotes = notes->body.trimmed();
     m_whatsNewTop = 0;
+    m_whatsNewLastTop = int(m_whatsNewNotes.count(u'\n'));
     Q_EMIT changed();
 }
 

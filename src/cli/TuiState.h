@@ -84,6 +84,8 @@ public:
     /// Those notes, Markdown, and the first of their lines in view.
     [[nodiscard]] QString whatsNewNotes() const { return m_whatsNewNotes; }
     [[nodiscard]] int whatsNewTop() const { return m_whatsNewTop; }
+    /// How far it can scroll, as the terminal's size lets its rows show.
+    void setWhatsNewLastTop(int top) { m_whatsNewLastTop = std::max(0, top); }
     [[nodiscard]] Mode mode() const { return m_mode; }
     [[nodiscard]] Typing typing() const { return m_typing; }
     /// The line being typed, and where in it the cursor is.
@@ -219,6 +221,9 @@ private:
     QString m_whatsNewVersion;
     QString m_whatsNewNotes;
     int m_whatsNewTop = 0;
+    int m_whatsNewLastTop = 0;
+    /// The leader was pressed over what's new, for ? to open every release's notes.
+    bool m_whatsNewLeader = false;
     bool m_quit = false;
     bool m_editSettings = false;
     PlaceSearch m_places;

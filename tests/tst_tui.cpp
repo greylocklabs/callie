@@ -1577,6 +1577,31 @@ void TestTui::showsWhatsNewOnceAfterAnUpgrade()
     // Once only, whichever of the app and the terminal opens first.
     m_state->offerWhatsNew(u"0.7.12"_s, changelog);
     QVERIFY(m_state->whatsNewVersion().isEmpty());
+
+    // A long release scrolls to its last wrapped row, no further, and straight back.
+    QByteArray longer = "# Changelog\n\n## 0.7.13 - 2026-12-04\n\n### Fixed\n\n";
+    for (int i = 0; i < 20; ++i)
+        longer += "- Point " + QByteArray::number(i) +
+                  ", long enough that it wraps onto a second row in the popup's width here.\n";
+    m_state->offerWhatsNew(u"0.7.13"_s, longer);
+    m_state->setWhatsNewLastTop(whatsNewLastTop(*m_state, 80, 20));
+    for (int i = 0; i < 100; ++i)
+        m_state->press(u"j"_s);
+    const int last = m_state->whatsNewTop();
+    QVERIFY(last > 20);
+    QVERIFY2(
+        renderTui(*m_state, *m_settings, Palette::forTheme({}), 80, 20).contains(u"Point 19"_s),
+        "the last point shows");
+    m_state->press(u"k"_s);
+    QCOMPARE(m_state->whatsNewTop(), last - 1);
+    // Its footer's leader and ? open every release's notes, and it stays open.
+    QList<QUrl> opened;
+    connect(m_state.get(), &TuiState::openRequested, this,
+            [&opened](const QUrl &url) { opened.append(url); });
+    m_state->press(m_settings->leaderKey());
+    m_state->press(u"?"_s);
+    QCOMPARE(opened.size(), 1);
+    QCOMPARE(m_state->whatsNewVersion(), u"0.7.13"_s);
 }
 
 void TestTui::opensEveryReleasesNotes()
