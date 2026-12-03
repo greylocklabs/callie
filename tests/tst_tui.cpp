@@ -9,6 +9,7 @@
 
 #include <QHostAddress>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -390,6 +391,34 @@ void TestTui::drawsInTheTheme()
     drawn = renderTui(*m_state, *m_settings, palette, 110, 30);
     QVERIFY(drawn.contains(u"Keys"_s));
     QVERIFY(drawn.contains(u"Agenda view"_s));
+    // Each description starts in one place in its column, after the longest key, and the two
+    // columns are set apart by space, with no rule crossing the border.
+    const QStringList lines = drawn.split(u'\n');
+    const auto column = [&lines](const QString &key, const QString &what) {
+        for (const QString &line : lines) {
+            const qsizetype at = line.indexOf(key + u' ');
+            if (at >= 0 && line.indexOf(what, at) > at)
+                return line.indexOf(what, at) - line.indexOf(key, at);
+        }
+        return qsizetype(-1);
+    };
+    QVERIFY(column(u"Shift+Tab"_s, u"Previous view"_s) > 9);
+    QCOMPARE(column(u"Tab"_s, u"Next view"_s), column(u"Shift+Tab"_s, u"Previous view"_s));
+    bool inside = false;
+    for (const QString &line : lines) {
+        if (line.contains(u"╭ Keys"_s))
+            inside = true;
+        if (!inside)
+            continue;
+        // Within the window, only its own two side borders, and no tails on its top or bottom.
+        const qsizetype from = line.indexOf(QRegularExpression(u"[╭│╰]"_s));
+        const qsizetype to = line.lastIndexOf(QRegularExpression(u"[╮│╯]"_s));
+        const QString window = line.mid(from, to - from + 1);
+        QVERIFY2(!window.contains(u"┬"_s) && !window.contains(u"┴"_s), qPrintable(window));
+        QVERIFY2(window.count(u'│') <= 2, qPrintable(window));
+        if (line.contains(u"╰"_s))
+            break;
+    }
 }
 
 void TestTui::headingsStayAsTheViewScrolls()

@@ -540,6 +540,15 @@ Element foundView(const TuiState &state, const Look &look)
     return vbox(std::move(rows));
 }
 
+/// `window` over the page, with a cell of the page's color around it, so no line of what is
+/// under it touches its border and joins it, as the week's column rules would.
+ftxui::Element overPage(ftxui::Element window, const Look &look)
+{
+    using namespace ftxui;
+    return hbox({text(" "), vbox({text(" "), std::move(window), text(" ")}), text(" ")}) |
+           bgcolor(rgb(look.c.background)) | clear_under | center;
+}
+
 Element calendarsWindow(const TuiState &state, const Look &look)
 {
     using namespace ftxui;
@@ -556,8 +565,9 @@ Element calendarsWindow(const TuiState &state, const Look &look)
     }
     if (rows.empty())
         rows.push_back(empty(QObject::tr("No calendars yet."), look));
-    return window(label(QObject::tr(" Calendars ")) | bold, vbox(std::move(rows))) |
-           color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) | clear_under | center;
+    return overPage(window(label(QObject::tr(" Calendars ")) | bold, vbox(std::move(rows))) |
+                        color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
+                    look);
 }
 
 /// Places to take while Where is typed, just above the line being typed and under its text, as
@@ -650,9 +660,10 @@ Element quickAddWindow(const TuiState &state, const Look &look)
     }
     for (Element &each : rows)
         each = hbox({text(" "), each | flex, text(" ")});
-    return window(label(QObject::tr(" New event ")) | bold, vbox(std::move(rows))) |
-           size(WIDTH, EQUAL, width + 4) | color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) |
-           clear_under | center;
+    return overPage(window(label(QObject::tr(" New event ")) | bold, vbox(std::move(rows))) |
+                        size(WIDTH, EQUAL, width + 4) | color(rgb(look.c.text)) |
+                        bgcolor(rgb(look.c.surface)),
+                    look);
 }
 
 /// The keys for what is open, at the bottom right.
@@ -765,7 +776,7 @@ Element help(const TuiState &state, const Look &look)
     // the list's keys, or in an event's details its own, in two columns to fit 80 by 24.
     const bool details = state.mode() == TuiState::Mode::Details;
     const QString leader = look.settings.leaderKey();
-    Elements rows;
+    QList<std::pair<QString, QString>> keys;
     for (const KeyAction &action : keyActionsFor(KeyAction::Where::Terminal)) {
         if (action.inCard != details)
             continue;
@@ -773,21 +784,28 @@ Element help(const TuiState &state, const Look &look)
         // The command line opens on Space when : is the leader.
         if (action.id == u"commandLine" && leader == u":")
             key = u"Space"_s;
-        if (key.isEmpty())
-            continue;
-        rows.push_back(
-            hbox({text(" "), label(key.leftJustified(8)) | bold | color(rgb(look.c.accent)),
-                  label(action.label), text(" ")}));
+        if (!key.isEmpty())
+            keys.append({key, action.label});
     }
+    // As wide as the longest key and a gap, so each description lines up in both columns.
+    qsizetype width = 0;
+    for (const auto &[key, label] : keys)
+        width = std::max(width, key.size());
+    Elements rows;
+    for (const auto &[key, what] : keys)
+        rows.push_back(
+            hbox({text(" "), label(key.leftJustified(width + 2)) | bold | color(rgb(look.c.accent)),
+                  label(what), text(" ")}));
     const auto half = rows.begin() + (rows.size() + 1) / 2;
     Elements left(rows.begin(), half);
     Elements right(half, rows.end());
     const QString title =
         details ? QObject::tr(" Keys in an event's details ") : QObject::tr(" Keys ");
-    return window(label(title) | bold,
-                  hbox({vbox(std::move(left)), separatorLight() | color(rgb(look.c.hairline)),
-                        vbox(std::move(right))})) |
-           color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)) | clear_under | center;
+    // Set apart by space alone, with no rule to cross the border.
+    return overPage(window(label(title) | bold,
+                           hbox({vbox(std::move(left)), text("  "), vbox(std::move(right))})) |
+                        color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
+                    look);
 }
 
 Element render(const TuiState &state, const Look &look)
