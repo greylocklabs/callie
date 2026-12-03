@@ -15,7 +15,9 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+
 #include <QTimer>
+#include <ftxui/screen/string.hpp>
 
 using namespace callie;
 using namespace callie::cli;
@@ -835,6 +837,19 @@ void TestTui::selectingARowNeverMovesItsTitle()
         QCOMPARE(at(titleLine(60)), at(chosen));
         QCOMPARE(at(titleLine(100)), at(wide));
         QVERIFY(!titleLine(100).contains(u"Ornithology"_s));
+    }
+    // Wide characters take two cells: a title of them is cut to the row's width, a whole
+    // character at a time, never past it.
+    FixedSource wideSource(
+        {event(u"c"_s, 9, u"日本語の会議と東京での打ち合わせと夕食の予定"_s, u"東京"_s),
+         event(u"d"_s, 10, u"🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"_s, QString())});
+    TuiState wideState(wideSource, *m_settings, [] { return kNow; });
+    for (const QString &line : renderTui(wideState, *m_settings, palette, 50, 24).split(u'\n')) {
+        if (!line.contains(u"日本"_s) && !line.contains(u"🎉"_s))
+            continue;
+        QVERIFY2(ftxui::string_width(line.toStdString()) <= 50, qPrintable(line));
+        QVERIFY2(line.contains(u"..."_s), qPrintable(line));
+        QVERIFY(!line.contains(QChar(0xFFFD)));
     }
 }
 
