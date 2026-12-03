@@ -31,6 +31,7 @@
 #include "greylock/Issues.h"
 #include "greylock/LogFile.h"
 #include "greylock/Notifications.h"
+#include "greylock/ReleaseNotes.h"
 #include "greylock/Releases.h"
 #include "greylock/Translations.h"
 #include "greylock/UpdateCheck.h"
@@ -1139,6 +1140,9 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         // Sample data sends nothing to OpenStreetMap.
         if (!sample)
             state.setPlaceServer(PlaceSearch::publicServer());
+        // After an upgrade, what is new, once, as the app shows it.
+        state.offerWhatsNew(QCoreApplication::applicationVersion(),
+                            greylock::ReleaseNotes::bundledChangelog());
         // Reminders come while the TUI is open, unless the app or `callie reminders` gives them.
         ReminderScheduler scheduler;
         scheduler.setNow(now);

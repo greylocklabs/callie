@@ -3,6 +3,7 @@
 #include "Commands.h"
 
 #include "callie/KeyActions.h"
+#include "callie/Links.h"
 #include "callie/Places.h"
 #include "callie/QueuedSource.h"
 #include "callie/QuickAdd.h"
@@ -11,6 +12,7 @@
 #include "callie/Settings.h"
 #include "callie/Times.h"
 #include "callie/Zoom.h"
+#include "greylock/ReleaseNotes.h"
 
 #include <QHash>
 #include <QRegularExpression>
@@ -276,6 +278,19 @@ void TuiState::setView(View view)
 
 bool TuiState::press(const QString &key)
 {
+    if (!m_whatsNewVersion.isEmpty()) {
+        if (key == u"Escape" || key == u"q" || key == u"Enter") {
+            m_whatsNewVersion.clear();
+        } else if (key == u"j" || key == u"Down") {
+            m_whatsNewTop = std::min(m_whatsNewTop + 1, int(m_whatsNewNotes.count(u'\n')));
+        } else if (key == u"k" || key == u"Up") {
+            m_whatsNewTop = std::max(m_whatsNewTop - 1, 0);
+        } else {
+            return false;
+        }
+        Q_EMIT changed();
+        return true;
+    }
     if (m_help) {
         if (key == u"?" || key == u"Escape" || key == u"q") {
             m_help = false;
@@ -490,6 +505,8 @@ bool TuiState::run(const QString &id)
         m_source->refresh();
     } else if (id == u"help") {
         m_help = true;
+    } else if (id == u"releaseNotes") {
+        Q_EMIT openRequested(releaseNotesLink());
     } else if (id == u"commandLine") {
         startTyping(Typing::Command);
         return true;
@@ -812,11 +829,25 @@ QString TuiState::newEventCalendar() const
     return {};
 }
 
+void TuiState::offerWhatsNew(const QString &version, QByteArrayView changelog)
+{
+    const QString last = m_settings.lastSeenVersion();
+    m_settings.setLastSeenVersion(version);
+    // A first run only records the version; there is nothing it was upgraded from.
+    const std::optional<greylock::ReleaseNotes> notes = greylock::ReleaseNotes::latest(changelog);
+    if (last.isEmpty() || last == version || !notes || notes->body.trimmed().isEmpty())
+        return;
+    m_whatsNewVersion = notes->version;
+    m_whatsNewNotes = notes->body.trimmed();
+    m_whatsNewTop = 0;
+    Q_EMIT changed();
+}
+
 QStringList TuiState::commandNames()
 {
-    return {u"day"_s,  u"week"_s, u"month"_s,  u"agenda"_s,  u"grid"_s,      u"today"_s,
-            u"go"_s,   u"add"_s,  u"search"_s, u"invites"_s, u"calendars"_s, u"settings"_s,
-            u"sync"_s, u"undo"_s, u"help"_s,   u"q"_s};
+    return {u"day"_s,  u"week"_s, u"month"_s,  u"agenda"_s,        u"grid"_s,      u"today"_s,
+            u"go"_s,   u"add"_s,  u"search"_s, u"invites"_s,       u"calendars"_s, u"settings"_s,
+            u"sync"_s, u"undo"_s, u"help"_s,   u"release-notes"_s, u"q"_s};
 }
 
 void TuiState::runCommand(const QString &line)
@@ -824,12 +855,19 @@ void TuiState::runCommand(const QString &line)
     const QString name = line.section(u' ', 0, 0).toLower();
     const QString rest = line.section(u' ', 1).trimmed();
     static const QHash<QString, QString> actions = {
-        {u"day"_s, u"dayView"_s},       {u"week"_s, u"weekView"_s},
-        {u"month"_s, u"monthView"_s},   {u"grid"_s, u"toggleGrid"_s},
-        {u"agenda"_s, u"agendaView"_s}, {u"today"_s, u"today"_s},
-        {u"invites"_s, u"invites"_s},   {u"calendars"_s, u"calendars"_s},
-        {u"sync"_s, u"refresh"_s},      {u"undo"_s, u"undo"_s},
-        {u"help"_s, u"help"_s},         {u"q"_s, u"quitTerminal"_s},
+        {u"day"_s, u"dayView"_s},
+        {u"week"_s, u"weekView"_s},
+        {u"month"_s, u"monthView"_s},
+        {u"grid"_s, u"toggleGrid"_s},
+        {u"agenda"_s, u"agendaView"_s},
+        {u"today"_s, u"today"_s},
+        {u"invites"_s, u"invites"_s},
+        {u"calendars"_s, u"calendars"_s},
+        {u"sync"_s, u"refresh"_s},
+        {u"undo"_s, u"undo"_s},
+        {u"help"_s, u"help"_s},
+        {u"q"_s, u"quitTerminal"_s},
+        {u"release-notes"_s, u"releaseNotes"_s},
         {u"quit"_s, u"quitTerminal"_s},
     };
     if (actions.contains(name) && rest.isEmpty()) {

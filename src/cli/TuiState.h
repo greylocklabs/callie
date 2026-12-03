@@ -75,6 +75,15 @@ public:
     /// The selected event's place in events(), or -1.
     [[nodiscard]] int selected() const { return m_selected; }
     [[nodiscard]] bool helpShown() const { return m_help; }
+    /// After an upgrade, the notes of the release now running, shown once, as the app shows its
+    /// What's new: with `version` running and `changelog` built in. Shares the app's record of
+    /// the version last seen, so whichever opens first shows them.
+    void offerWhatsNew(const QString &version, QByteArrayView changelog);
+    /// The release whose notes are shown, or empty while none are.
+    [[nodiscard]] QString whatsNewVersion() const { return m_whatsNewVersion; }
+    /// Those notes, Markdown, and the first of their lines in view.
+    [[nodiscard]] QString whatsNewNotes() const { return m_whatsNewNotes; }
+    [[nodiscard]] int whatsNewTop() const { return m_whatsNewTop; }
     [[nodiscard]] Mode mode() const { return m_mode; }
     [[nodiscard]] Typing typing() const { return m_typing; }
     /// The line being typed, and where in it the cursor is.
@@ -207,6 +216,9 @@ private:
     QList<Event> m_events;
     int m_selected = -1;
     bool m_help = false;
+    QString m_whatsNewVersion;
+    QString m_whatsNewNotes;
+    int m_whatsNewTop = 0;
     bool m_quit = false;
     bool m_editSettings = false;
     PlaceSearch m_places;

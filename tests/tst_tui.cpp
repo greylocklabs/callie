@@ -132,6 +132,8 @@ private Q_SLOTS:
     void runsCommandsAfterAColon();
     void completesCommandsWithTab();
     void settingsCommandQuitsToEditTheFile();
+    void showsWhatsNewOnceAfterAnUpgrade();
+    void opensEveryReleasesNotes();
     void goesToADate();
     void countsRepeatMoves();
     void movesHalfAScreen();
@@ -1543,6 +1545,53 @@ void TestTui::settingsCommandQuitsToEditTheFile()
     // The terminal is given back first, for the editor to have it.
     QVERIFY(m_state->quitRequested());
     QVERIFY(m_state->editSettingsRequested());
+}
+
+void TestTui::showsWhatsNewOnceAfterAnUpgrade()
+{
+    const QByteArray changelog = "# Changelog\n\n## Unreleased\n\n## 0.7.12 - 2026-12-03\n\n"
+                                 "### Fixed\n\n- The keys line up, with a long point that goes on "
+                                 "past the end of one line\n  and its second line in the file.\n\n"
+                                 "## 0.7.11 - 2026-12-02\n\n### Added\n\n- Older.\n";
+    // A first run only records the version; there is nothing new to it.
+    m_state->offerWhatsNew(u"0.7.11"_s, changelog);
+    QVERIFY(m_state->whatsNewVersion().isEmpty());
+    QCOMPARE(m_settings->lastSeenVersion(), u"0.7.11"_s);
+
+    // Upgraded, the new release's notes show, over the calendar.
+    m_state->offerWhatsNew(u"0.7.12"_s, changelog);
+    QCOMPARE(m_state->whatsNewVersion(), u"0.7.12"_s);
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 100, 30);
+    QVERIFY2(drawn.contains(u" What's new in 0.7.12 "_s) && drawn.contains(u"Fixed"_s) &&
+                 drawn.contains(u"• The keys line up"_s) &&
+                 drawn.contains(u"its second line in the file."_s) && !drawn.contains(u"Older"_s),
+             qPrintable(drawn));
+    // Keys go to it, not the calendar, until Esc closes it.
+    const TuiState::View view = m_state->view();
+    m_state->press(u"j"_s);
+    m_state->press(u"Tab"_s);
+    QCOMPARE(m_state->view(), view);
+    m_state->press(u"Escape"_s);
+    QVERIFY(m_state->whatsNewVersion().isEmpty());
+    QCOMPARE(m_settings->lastSeenVersion(), u"0.7.12"_s);
+    // Once only, whichever of the app and the terminal opens first.
+    m_state->offerWhatsNew(u"0.7.12"_s, changelog);
+    QVERIFY(m_state->whatsNewVersion().isEmpty());
+}
+
+void TestTui::opensEveryReleasesNotes()
+{
+    QList<QUrl> opened;
+    connect(m_state.get(), &TuiState::openRequested, this,
+            [&opened](const QUrl &url) { opened.append(url); });
+    m_state->press(m_settings->leaderKey());
+    m_state->press(u"?"_s);
+    m_state->press(u":"_s);
+    retype(u"release-notes"_s);
+    m_state->press(u"Enter"_s);
+    const QUrl notes(u"https://github.com/greylocklabs/callie/blob/main/CHANGELOG.md"_s);
+    QCOMPARE(opened, (QList<QUrl>{notes, notes}));
+    QVERIFY(!m_state->helpShown());
 }
 
 void TestTui::runsCommandsAfterAColon()

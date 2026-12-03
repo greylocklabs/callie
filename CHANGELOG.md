@@ -5,6 +5,12 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 ## Unreleased
 
+### Added
+
+- The terminal calendar shows what is new on its first open after an upgrade, as the app does, and
+  whichever opens first shows it once. The leader then `?`, or `:release-notes`, opens every
+  release's notes in the browser.
+
 ### Fixed
 
 - The terminal calendar's `?` keys list lines up its descriptions after the longest key, with no
