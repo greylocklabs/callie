@@ -629,6 +629,35 @@ Element placesMenu(const TuiState &state, const Look &look)
     return hbox({text(std::string(std::max(0, prompt - 1), ' ')), vbox(std::move(menu)), filler()});
 }
 
+/// The commands the line typed at `:` could be, just above it, each with what it takes and does,
+/// as Jot's command line shows them; the one chosen marked.
+Element commandMenu(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    const QList<TuiState::Command> commands = state.commandMatches();
+    if (commands.isEmpty())
+        return nullptr;
+    qsizetype widest = 0;
+    for (const TuiState::Command &command : commands)
+        widest = std::max(widest, (command.name + u' ' + command.argument).trimmed().size());
+    // As many as fit over the page, around the one chosen.
+    const int shown = std::max(3, std::min(int(commands.size()), look.height - 6));
+    const int chosen = state.commandSelected();
+    const int first = std::clamp(chosen - shown + 1, 0, int(commands.size()) - shown);
+    Elements rows;
+    for (int i = first; i < first + shown; ++i) {
+        const TuiState::Command &command = commands.at(i);
+        const QString name = (command.name + u' ' + command.argument).trimmed();
+        Element row = hbox({label(u' ' + name.leftJustified(widest + 2)) | bold,
+                            label(command.description + u' ')});
+        rows.push_back(i == chosen
+                           ? row | color(rgb(look.c.background)) | bgcolor(rgb(look.c.accent))
+                           : row | color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)));
+    }
+    // Under the typed text, past the colon.
+    return hbox({vbox(std::move(rows)), filler()});
+}
+
 /// Where `text` breaks to fit `width` cells a line: each line's first character, at a space where
 /// there is one, mid-word only when a word is longer than a line.
 QList<qsizetype> wrapStarts(const QString &text, int width)
@@ -823,7 +852,8 @@ QString keysFor(const TuiState &state)
         case TuiState::Typing::Search: return QObject::tr("Enter search   Esc cancel");
         case TuiState::Typing::Field: return QObject::tr("Enter save   Esc cancel");
         case TuiState::Typing::Move: return QObject::tr("Enter move   Esc cancel");
-        case TuiState::Typing::Command: return QObject::tr("Enter run   Esc cancel");
+        case TuiState::Typing::Command:
+            return QObject::tr("Tab complete   Up Down choose   Enter run   Esc cancel");
         case TuiState::Typing::Date: return QObject::tr("Enter go   Esc cancel");
         }
         break;
@@ -893,6 +923,25 @@ Element footer(const TuiState &state, const Look &look)
 Element help(const TuiState &state, const Look &look)
 {
     using namespace ftxui;
+    // The commands, with what each takes and does, as the menu at : lists them.
+    if (state.helpCommands()) {
+        qsizetype widest = 0;
+        for (const TuiState::Command &command : TuiState::commands())
+            widest =
+                std::max(widest, (command.name + u' ' + command.argument).trimmed().size() + 1);
+        Elements rows;
+        for (const TuiState::Command &command : TuiState::commands())
+            rows.push_back(hbox({text(" "),
+                                 label((u':' + (command.name + u' ' + command.argument).trimmed())
+                                           .leftJustified(widest + 2)) |
+                                     bold | color(rgb(look.c.accent)),
+                                 label(command.description), text(" ")}));
+        rows.push_back(text(""));
+        rows.push_back(label(QObject::tr(" Tab keys   Esc close ")) | color(rgb(look.c.textFaint)));
+        return overPage(window(label(QObject::tr(" Commands ")) | bold, vbox(std::move(rows))) |
+                            color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
+                        look);
+    }
     // From the keys' table the app reads too, so both list the same keys for what they share:
     // the list's keys, or in an event's details its own, in two columns to fit 80 by 24.
     const bool details = state.mode() == TuiState::Mode::Details;
@@ -923,10 +972,13 @@ Element help(const TuiState &state, const Look &look)
     const QString title =
         details ? QObject::tr(" Keys in an event's details ") : QObject::tr(" Keys ");
     // Set apart by space alone, with no rule to cross the border.
-    return overPage(window(label(title) | bold,
-                           hbox({vbox(std::move(left)), text("  "), vbox(std::move(right))})) |
-                        color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
-                    look);
+    return overPage(
+        window(label(title) | bold,
+               vbox({hbox({vbox(std::move(left)), text("  "), vbox(std::move(right))}), text(""),
+                     label(QObject::tr(" Tab commands   Esc close ")) |
+                         color(rgb(look.c.textFaint))})) |
+            color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
+        look);
 }
 
 Element render(const TuiState &state, const Look &look)
@@ -956,6 +1008,8 @@ Element render(const TuiState &state, const Look &look)
     Elements parts = {header(state, look), separatorLight() | color(rgb(look.c.hairline)),
                       headed ? body | flex : body | yframe | flex};
     if (Element menu = placesMenu(state, look))
+        parts.push_back(menu);
+    if (Element menu = commandMenu(state, look))
         parts.push_back(menu);
     parts.push_back(footer(state, look));
     Element page = vbox(std::move(parts));

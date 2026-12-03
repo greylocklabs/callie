@@ -299,6 +299,13 @@ bool TuiState::press(const QString &key)
     if (m_help) {
         if (key == u"?" || key == u"Escape" || key == u"q") {
             m_help = false;
+            m_helpCommands = false;
+            Q_EMIT changed();
+            return true;
+        }
+        // Tab goes between the keys and the commands.
+        if (key == u"Tab" || key == u"Shift+Tab") {
+            m_helpCommands = !m_helpCommands;
             Q_EMIT changed();
             return true;
         }
@@ -649,6 +656,44 @@ bool TuiState::pressTyping(const QString &key)
             return true;
         }
     }
+    // At `:`, a menu of the commands the line could be. Once something is typed, Up and Down go
+    // through it; before then, and once Esc puts it away, they go back through what was typed.
+    if (const QList<Command> offered = commandMatches(); !offered.isEmpty()) {
+        const int count = int(offered.size());
+        if ((key == u"Up" || key == u"Down") && !m_input.isEmpty() && m_historyAt < 0) {
+            m_commandSelected = key == u"Down"
+                                    ? (m_commandSelected + 1) % count
+                                    : (m_commandSelected <= 0 ? count : m_commandSelected) - 1;
+            Q_EMIT changed();
+            return true;
+        }
+        const auto take = [this](const Command &command) {
+            m_input = command.argument.isEmpty() ? command.name : command.name + u' ';
+            m_cursor = int(m_input.size());
+            m_commandSelected = -1;
+        };
+        const bool chosen = m_commandSelected >= 0 && m_commandSelected < count;
+        if (key == u"Tab") {
+            take(offered.at(chosen ? m_commandSelected : 0));
+            Q_EMIT changed();
+            return true;
+        }
+        // Enter runs the one chosen, or leaves it on the line for its words.
+        if (key == u"Enter" && chosen) {
+            const Command command = offered.at(m_commandSelected);
+            take(command);
+            if (!command.argument.isEmpty()) {
+                Q_EMIT changed();
+                return true;
+            }
+        }
+        if (key == u"Escape" && !m_input.isEmpty()) {
+            m_commandMenuClosed = true;
+            m_commandSelected = -1;
+            Q_EMIT changed();
+            return true;
+        }
+    }
     const QString typed = m_input;
     const bool tab = key == u"Tab";
     if (!tab)
@@ -710,13 +755,8 @@ bool TuiState::pressTyping(const QString &key)
                 addAndOpen(m_input.trimmed());
             return true;
         }
-        // A command's name completes, before its words.
-        if (m_typing == Typing::Command) {
-            if (!m_input.contains(u' '))
-                complete(commandNames());
-            Q_EMIT changed();
+        if (m_typing == Typing::Command)
             return true;
-        }
         if (m_typing != Typing::Field)
             return false;
         if (field() == Field::Calendar) {
@@ -744,6 +784,12 @@ bool TuiState::pressTyping(const QString &key)
     }
     if (m_mode == Mode::Typing && m_typing == Typing::Search)
         searchAsTyped();
+    // A changed command line offers its commands again, unless it was brought back from before.
+    if (m_mode == Mode::Typing && m_typing == Typing::Command && m_input != typed &&
+        m_historyAt < 0) {
+        m_commandSelected = -1;
+        m_commandMenuClosed = false;
+    }
     // A changed place is looked for again: the user's own at once, OpenStreetMap's after a pause.
     if (m_mode == Mode::Typing && m_typing == Typing::Field && field() == Field::Where &&
         m_input != typed) {
@@ -766,6 +812,8 @@ void TuiState::startTyping(Typing typing, const QString &text)
     m_places.clear();
     m_placeSelected = -1;
     m_placesClosed = false;
+    m_commandSelected = -1;
+    m_commandMenuClosed = false;
     if (typing == Typing::Search) {
         m_found.clear();
         m_foundSelected = -1;
@@ -849,11 +897,48 @@ void TuiState::offerWhatsNew(const QString &version, QByteArrayView changelog)
     Q_EMIT changed();
 }
 
+QList<TuiState::Command> TuiState::commands()
+{
+    return {
+        {u"day"_s, {}, tr("Day view")},
+        {u"week"_s, {}, tr("Week view")},
+        {u"month"_s, {}, tr("Month view")},
+        {u"agenda"_s, tr("[days]"), tr("Agenda view, for so many days if given")},
+        {u"grid"_s, {}, tr("Days and weeks as an hour grid, or lists")},
+        {u"today"_s, {}, tr("Go to today")},
+        {u"go"_s, tr("<date>"), tr("Go to a date, as friday or 2026-12-25")},
+        {u"add"_s, tr("<event>"), tr("Add an event, as Lunch tomorrow 12-1pm")},
+        {u"search"_s, tr("<words>"), tr("Search events")},
+        {u"invites"_s, {}, tr("Show invitations")},
+        {u"calendars"_s, {}, tr("Show or hide calendars")},
+        {u"settings"_s, {}, tr("Edit settings.ini in your editor")},
+        {u"sync"_s, {}, tr("Sync now")},
+        {u"undo"_s, {}, tr("Undo the last change")},
+        {u"help"_s, {}, tr("Keyboard shortcuts")},
+        {u"release-notes"_s, {}, tr("Every release's notes, in the browser")},
+        {u"q"_s, {}, tr("Quit")},
+    };
+}
+
 QStringList TuiState::commandNames()
 {
-    return {u"day"_s,  u"week"_s, u"month"_s,  u"agenda"_s,        u"grid"_s,      u"today"_s,
-            u"go"_s,   u"add"_s,  u"search"_s, u"invites"_s,       u"calendars"_s, u"settings"_s,
-            u"sync"_s, u"undo"_s, u"help"_s,   u"release-notes"_s, u"q"_s};
+    QStringList names;
+    for (const Command &command : commands())
+        names.append(command.name);
+    return names;
+}
+
+QList<TuiState::Command> TuiState::commandMatches() const
+{
+    if (m_mode != Mode::Typing || m_typing != Typing::Command || m_commandMenuClosed ||
+        m_input.contains(u' '))
+        return {};
+    QList<Command> found;
+    for (const Command &command : commands()) {
+        if (command.name.startsWith(m_input.trimmed(), Qt::CaseInsensitive))
+            found.append(command);
+    }
+    return found;
 }
 
 void TuiState::runCommand(const QString &line)

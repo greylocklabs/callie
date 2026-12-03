@@ -10,6 +10,9 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - The terminal calendar shows what is new on its first open after an upgrade, as the app does, and
   whichever opens first shows it once. The leader then `?`, or `:release-notes`, opens every
   release's notes in the browser.
+- `:` in the terminal calendar shows a menu of its commands just above the line, each with what it
+  takes and does. Typing narrows it, Tab takes the best match, and Up and Down choose. Tab in `?`
+  lists the commands too.
 
 ### Fixed
 

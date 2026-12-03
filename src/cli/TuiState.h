@@ -119,6 +119,22 @@ public:
     [[nodiscard]] int placeSelected() const { return m_placeSelected; }
     /// The commands `:` takes, in the order Tab offers them.
     [[nodiscard]] static QStringList commandNames();
+    /// A command `:` takes: its name, what follows it if anything, and what it does.
+    struct Command
+    {
+        QString name;
+        QString argument;
+        QString description;
+    };
+    /// Every command, in the order the menu, Tab and `?` list them.
+    [[nodiscard]] static QList<Command> commands();
+    /// The commands the line typed at `:` could be, for its menu: all of them before anything is
+    /// typed, none once the name is followed by its words or Esc put the menu away.
+    [[nodiscard]] QList<Command> commandMatches() const;
+    /// The one chosen in that menu, or -1.
+    [[nodiscard]] int commandSelected() const { return m_commandSelected; }
+    /// Whether `?` shows the commands rather than the keys; Tab goes between them.
+    [[nodiscard]] bool helpCommands() const { return m_helpCommands; }
     [[nodiscard]] Field field() const { return fields().at(m_field); }
     [[nodiscard]] static QString fieldName(Field field);
     /// `field` of `event` as it is shown, and as it is typed to change it.
@@ -222,6 +238,9 @@ private:
     QList<Event> m_events;
     int m_selected = -1;
     bool m_help = false;
+    bool m_helpCommands = false;
+    int m_commandSelected = -1;
+    bool m_commandMenuClosed = false;
     QString m_whatsNewVersion;
     QString m_whatsNewNotes;
     int m_whatsNewTop = 0;
