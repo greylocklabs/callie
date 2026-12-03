@@ -713,16 +713,21 @@ struct NotesRow
 /// joined across their lines and wrapped under their bullets, code and emphasis marks dropped.
 QList<NotesRow> notesRows(const QString &notes, int width)
 {
-    QStringList blocks;
+    // Each block, with how deep its point is set: a point indented under another is its own.
+    QList<std::pair<QString, int>> blocks;
     for (QString line : notes.split(u'\n')) {
         line.remove(u'`').remove(u"**"_s);
-        if (line.startsWith(u"  "_s) && !blocks.isEmpty() && !line.trimmed().isEmpty())
-            blocks.last() += u' ' + line.trimmed();
+        const QString trimmed = line.trimmed();
+        const bool indented = line.startsWith(u"  "_s);
+        if (indented && trimmed.startsWith(u"- "_s))
+            blocks.append({trimmed, 1});
+        else if (indented && !blocks.isEmpty() && !trimmed.isEmpty())
+            blocks.last().first += u' ' + trimmed;
         else
-            blocks.append(line.trimmed());
+            blocks.append({trimmed, 0});
     }
     QList<NotesRow> rows;
-    for (const QString &block : std::as_const(blocks)) {
+    for (const auto &[block, depth] : std::as_const(blocks)) {
         if (block.startsWith(u'#')) {
             QString heading = block;
             heading.remove(QRegularExpression(u"^#+\\s*"_s));
@@ -731,11 +736,14 @@ QList<NotesRow> notesRows(const QString &notes, int width)
         }
         const bool point = block.startsWith(u"- "_s);
         const QString text = point ? block.mid(2) : block;
-        const QList<qsizetype> starts = wrapStarts(text, point ? width - 2 : width);
+        const QString indent(depth * 2, u' ');
+        const QString bullet = depth > 0 ? u"◦ "_s : u"• "_s;
+        const int room = width - int(indent.size()) - (point ? 2 : 0);
+        const QList<qsizetype> starts = wrapStarts(text, room);
         for (qsizetype i = 0; i < starts.size(); ++i) {
             const qsizetype to = i + 1 < starts.size() ? starts.at(i + 1) : text.size();
             const QString part = text.mid(starts.at(i), to - starts.at(i)).trimmed();
-            rows.append({(point ? (i == 0 ? u"• "_s : u"  "_s) : QString()) + part, false});
+            rows.append({indent + (point ? (i == 0 ? bullet : u"  "_s) : QString()) + part, false});
         }
     }
     return rows;
