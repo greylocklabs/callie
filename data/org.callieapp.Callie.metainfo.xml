@@ -42,6 +42,13 @@
   </categories>
 
   <releases>
+    <release version="0.7.11" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Shift+Tab in the terminal calendar goes back through the views, as Tab goes forward.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.10" date="2026-12-02">
       <description>
         <ul>
