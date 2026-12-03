@@ -702,43 +702,69 @@ Element quickAddWindow(const TuiState &state, const Look &look)
                     look);
 }
 
-/// The notes of the release now running, after an upgrade: their Markdown read plainly, its
-/// headings bold and its points wrapped under their bullets.
-Element whatsNewWindow(const TuiState &state, const Look &look)
+/// One row of what's new: its text, and whether it heads a section.
+struct NotesRow
 {
-    using namespace ftxui;
-    const int width = std::max(24, std::min(76, look.width - 8));
-    // Points, as written across several lines, joined, and code and emphasis marks dropped.
+    QString text;
+    bool heading = false;
+};
+
+/// What's new's Markdown read plainly as rows `width` cells wide: headings as they are, points
+/// joined across their lines and wrapped under their bullets, code and emphasis marks dropped.
+QList<NotesRow> notesRows(const QString &notes, int width)
+{
     QStringList blocks;
-    for (QString line : state.whatsNewNotes().split(u'\n')) {
+    for (QString line : notes.split(u'\n')) {
         line.remove(u'`').remove(u"**"_s);
         if (line.startsWith(u"  "_s) && !blocks.isEmpty() && !line.trimmed().isEmpty())
             blocks.last() += u' ' + line.trimmed();
         else
             blocks.append(line.trimmed());
     }
-    Elements rows;
+    QList<NotesRow> rows;
     for (const QString &block : std::as_const(blocks)) {
         if (block.startsWith(u'#')) {
             QString heading = block;
             heading.remove(QRegularExpression(u"^#+\\s*"_s));
-            rows.push_back(label(heading) | bold | color(rgb(look.c.accent)));
+            rows.append({heading, true});
             continue;
         }
         const bool point = block.startsWith(u"- "_s);
         const QString text = point ? block.mid(2) : block;
-        const int room = point ? width - 2 : width;
-        const QList<qsizetype> starts = wrapStarts(text, room);
+        const QList<qsizetype> starts = wrapStarts(text, point ? width - 2 : width);
         for (qsizetype i = 0; i < starts.size(); ++i) {
             const qsizetype to = i + 1 < starts.size() ? starts.at(i + 1) : text.size();
             const QString part = text.mid(starts.at(i), to - starts.at(i)).trimmed();
-            rows.push_back(label((point ? (i == 0 ? u"• "_s : u"  "_s) : QString()) + part));
+            rows.append({(point ? (i == 0 ? u"• "_s : u"  "_s) : QString()) + part, false});
         }
     }
-    // As many as fit, from the first in view.
-    const int shown = std::max(4, look.height - 10);
+    return rows;
+}
+
+/// What's new's width, and how many of its rows show at once, in a terminal so large.
+int notesWidth(int terminalWidth)
+{
+    return std::max(24, std::min(76, terminalWidth - 8));
+}
+
+int notesShown(int terminalHeight)
+{
+    return std::max(4, terminalHeight - 10);
+}
+
+/// The notes of the release now running, after an upgrade, from the row in view.
+Element whatsNewWindow(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    const int width = notesWidth(look.width);
+    const QList<NotesRow> rows = notesRows(state.whatsNewNotes(), width);
+    const int shown = notesShown(look.height);
     const int top = std::min(state.whatsNewTop(), std::max(0, int(rows.size()) - shown));
-    Elements view(rows.begin() + top, rows.begin() + std::min<qsizetype>(rows.size(), top + shown));
+    Elements view;
+    for (qsizetype i = top; i < std::min<qsizetype>(rows.size(), top + shown); ++i)
+        view.push_back(rows.at(i).heading
+                           ? label(rows.at(i).text) | bold | color(rgb(look.c.accent))
+                           : label(rows.at(i).text));
     view.push_back(text(""));
     view.push_back(label(QObject::tr("j k scroll   Esc close   %1 ? every release's notes")
                              .arg(look.settings.leaderKey() == u" " ? QObject::tr("Space")
@@ -997,6 +1023,12 @@ QString keyName(const ftxui::Event &event)
 
 } // namespace
 
+int whatsNewLastTop(const TuiState &state, int width, int height)
+{
+    return std::max(0, int(notesRows(state.whatsNewNotes(), notesWidth(width)).size()) -
+                           notesShown(height));
+}
+
 QString renderTui(const TuiState &state, const Settings &settings, const Palette &palette,
                   int width, int height)
 {
@@ -1015,6 +1047,7 @@ int runTui(TuiState &state, const Settings &settings, const Palette &palette)
         const ftxui::Dimensions size = ftxui::Terminal::Size();
         // Less the header, its rule and the footer.
         state.setVisibleRows(size.dimy - 3);
+        state.setWhatsNewLastTop(whatsNewLastTop(state, size.dimx, size.dimy));
         return render(state, Look{palette, settings, size.dimx, size.dimy});
     });
     auto keyed = ftxui::CatchEvent(view, [&](const ftxui::Event &event) {
