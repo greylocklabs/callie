@@ -1551,7 +1551,8 @@ void TestTui::showsWhatsNewOnceAfterAnUpgrade()
 {
     const QByteArray changelog = "# Changelog\n\n## Unreleased\n\n## 0.7.12 - 2026-12-03\n\n"
                                  "### Fixed\n\n- The keys line up, with a long point that goes on "
-                                 "past the end of one line\n  and its second line in the file.\n\n"
+                                 "past the end of one line\n  and its second line in the file.\n"
+                                 "  - A point of its own under it.\n\n"
                                  "## 0.7.11 - 2026-12-02\n\n### Added\n\n- Older.\n";
     // A first run only records the version; there is nothing new to it.
     m_state->offerWhatsNew(u"0.7.11"_s, changelog);
@@ -1564,7 +1565,9 @@ void TestTui::showsWhatsNewOnceAfterAnUpgrade()
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 100, 30);
     QVERIFY2(drawn.contains(u" What's new in 0.7.12 "_s) && drawn.contains(u"Fixed"_s) &&
                  drawn.contains(u"• The keys line up"_s) &&
-                 drawn.contains(u"its second line in the file."_s) && !drawn.contains(u"Older"_s),
+                 drawn.contains(u"its second line in the file."_s) &&
+                 drawn.contains(u"  ◦ A point of its own under it."_s) &&
+                 !drawn.contains(u"file. - A point"_s) && !drawn.contains(u"Older"_s),
              qPrintable(drawn));
     // Keys go to it, not the calendar, until Esc closes it.
     const TuiState::View view = m_state->view();
@@ -1594,6 +1597,11 @@ void TestTui::showsWhatsNewOnceAfterAnUpgrade()
         "the last point shows");
     m_state->press(u"k"_s);
     QCOMPARE(m_state->whatsNewTop(), last - 1);
+    // A taller terminal lowers the limit, and the place in view comes down with it.
+    m_state->setWhatsNewLastTop(3);
+    QCOMPARE(m_state->whatsNewTop(), 3);
+    m_state->press(u"k"_s);
+    QCOMPARE(m_state->whatsNewTop(), 2);
     // Its footer's leader and ? open every release's notes, and it stays open.
     QList<QUrl> opened;
     connect(m_state.get(), &TuiState::openRequested, this,

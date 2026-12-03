@@ -85,7 +85,11 @@ public:
     [[nodiscard]] QString whatsNewNotes() const { return m_whatsNewNotes; }
     [[nodiscard]] int whatsNewTop() const { return m_whatsNewTop; }
     /// How far it can scroll, as the terminal's size lets its rows show.
-    void setWhatsNewLastTop(int top) { m_whatsNewLastTop = std::max(0, top); }
+    void setWhatsNewLastTop(int top)
+    {
+        m_whatsNewLastTop = std::max(0, top);
+        m_whatsNewTop = std::min(m_whatsNewTop, m_whatsNewLastTop);
+    }
     [[nodiscard]] Mode mode() const { return m_mode; }
     [[nodiscard]] Typing typing() const { return m_typing; }
     /// The line being typed, and where in it the cursor is.
