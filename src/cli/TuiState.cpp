@@ -784,11 +784,16 @@ bool TuiState::pressTyping(const QString &key)
     }
     if (m_mode == Mode::Typing && m_typing == Typing::Search)
         searchAsTyped();
-    // A changed command line offers its commands again, unless it was brought back from before.
-    if (m_mode == Mode::Typing && m_typing == Typing::Command && m_input != typed &&
-        m_historyAt < 0) {
+    // A line brought back from before puts the menu away, so the arrows go on through what was
+    // typed; changed by hand, it offers its commands again, and the arrows go to them.
+    if (m_mode == Mode::Typing && m_typing == Typing::Command && m_input != typed) {
         m_commandSelected = -1;
-        m_commandMenuClosed = false;
+        if (key == u"Up" || key == u"Down") {
+            m_commandMenuClosed = true;
+        } else {
+            m_commandMenuClosed = false;
+            m_historyAt = -1;
+        }
     }
     // A changed place is looked for again: the user's own at once, OpenStreetMap's after a pause.
     if (m_mode == Mode::Typing && m_typing == Typing::Field && field() == Field::Where &&
