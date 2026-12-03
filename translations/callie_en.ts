@@ -1799,7 +1799,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Enter run   Esc cancel</source>
+        <source> Tab commands   Esc close </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1831,11 +1831,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tab complete   Up Down choose   Enter run   Esc cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move to: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Go to: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> Tab keys   Esc close </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> Commands </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4477,6 +4489,90 @@
     </message>
     <message>
         <source>%1 has no call to join.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Day view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Week view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Month view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>[days]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agenda view, for so many days if given</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Days and weeks as an hour grid, or lists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to today</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;date&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to a date, as friday or 2026-12-25</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;event&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an event, as Lunch tomorrow 12-1pm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;words&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show invitations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show or hide calendars</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit settings.ini in your editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo the last change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every release&apos;s notes, in the browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

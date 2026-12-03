@@ -1511,30 +1511,58 @@ void TestTui::completesCommandsWithTab()
 {
     m_state->press(u":"_s);
     QCOMPARE(m_state->typing(), TuiState::Typing::Command);
-    // With nothing typed, Tab goes through every command.
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), TuiState::commandNames().first());
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), TuiState::commandNames().at(1));
-    // What is typed narrows it, and Tab again goes round what matches.
-    retype(u"ag"_s);
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), u"agenda"_s);
+    // Before anything is typed, the menu above the line lists every command with what it does.
+    QCOMPARE(m_state->commandMatches().size(), TuiState::commands().size());
+    QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 100, 40);
+    QVERIFY2(drawn.contains(u"go <date>"_s) && drawn.contains(u"Go to a date, as friday"_s) &&
+                 drawn.contains(u"release-notes"_s),
+             qPrintable(drawn));
+    // Typing narrows it; Tab takes the best match.
     retype(u"s"_s);
+    QCOMPARE(m_state->commandMatches().size(), 3);
     m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), u"search"_s);
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), u"settings"_s);
+    QCOMPARE(m_state->input(), u"search "_s);
+    QVERIFY(m_state->commandMatches().isEmpty());
+    // Up and Down choose, round the ends; Tab takes the one chosen.
+    retype(u"s"_s);
+    m_state->press(u"Down"_s);
+    m_state->press(u"Down"_s);
+    QCOMPARE(m_state->commandSelected(), 1);
+    m_state->press(u"Up"_s);
+    m_state->press(u"Up"_s);
+    QCOMPARE(m_state->commandSelected(), 2);
     m_state->press(u"Tab"_s);
     QCOMPARE(m_state->input(), u"sync"_s);
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), u"search"_s);
-    // Past the command's name, Tab leaves the words alone.
-    retype(u"agenda 3"_s);
-    m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->input(), u"agenda 3"_s);
+    // Enter on one chosen runs it, or leaves it for its words.
+    retype(u"a"_s);
+    m_state->press(u"Down"_s);
+    QCOMPARE(m_state->commandMatches().at(m_state->commandSelected()).name, u"agenda"_s);
     m_state->press(u"Enter"_s);
-    QCOMPARE(m_state->view(), TuiState::View::Agenda);
+    QCOMPARE(m_state->input(), u"agenda "_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    retype(u"mo"_s);
+    m_state->press(u"Down"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Browse);
+    QCOMPARE(m_state->view(), TuiState::View::Month);
+    // Esc puts the menu away first, then Up goes back through what was run.
+    m_state->press(u":"_s);
+    retype(u"w"_s);
+    m_state->press(u"Escape"_s);
+    QVERIFY(m_state->commandMatches().isEmpty());
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    m_state->press(u"Up"_s);
+    QCOMPARE(m_state->input(), u"month"_s);
+    m_state->press(u"Escape"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Browse);
+    // ? lists the commands too, a Tab away from the keys.
+    m_state->press(u"?"_s);
+    m_state->press(u"Tab"_s);
+    QVERIFY(m_state->helpCommands());
+    drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 100, 30);
+    QVERIFY2(drawn.contains(u" Commands "_s) && drawn.contains(u":agenda [days]"_s),
+             qPrintable(drawn));
+    m_state->press(u"Escape"_s);
 }
 
 void TestTui::settingsCommandQuitsToEditTheFile()
