@@ -4,6 +4,7 @@
 
 #include "EventModelForeign.h"
 
+#include "callie/Links.h"
 #include "callie/Settings.h"
 #include "greylock/ReleaseNotes.h"
 #include "greylock/Releases.h"
@@ -101,7 +102,7 @@ QUrl ReleaseInfo::settingsFormat() const
 
 QUrl ReleaseInfo::history() const
 {
-    return QUrl(u"https://github.com/greylocklabs/callie/blob/main/CHANGELOG.md"_s);
+    return releaseNotesLink();
 }
 
 bool ReleaseInfo::takeUpdateNotice()

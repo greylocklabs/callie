@@ -105,6 +105,9 @@ QList<KeyAction> keyActions()
         briefly(act(u"toggleGrid"_s, KeyActions::tr("Grid or lists"), u"views"_s, {}, {}, u"g"_s,
                     false, W::Terminal),
                 KeyActions::tr("grid")),
+        briefly(act(u"releaseNotes"_s, KeyActions::tr("All release notes, in the browser"),
+                    u"general"_s, {}, {}, u"?"_s, false, W::Terminal),
+                KeyActions::tr("notes")),
         // The terminal calendar's own.
         act(u"nextView"_s, KeyActions::tr("Next view"), u"views"_s, {}, u"Tab"_s, {}, false,
             W::Terminal),

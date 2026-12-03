@@ -205,6 +205,7 @@ add_library(calliecore STATIC
     callie/QuickAdd.h
     QuickAdd.cpp
     callie/PlaceSearch.h
+    callie/Links.h
     PlaceSearch.cpp
 )
 

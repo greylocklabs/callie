@@ -1727,6 +1727,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>j k scroll   Esc close   %1 ? every release&apos;s notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> What&apos;s new in %1 </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>y yes   m maybe   n no</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3944,6 +3956,14 @@
     </message>
     <message>
         <source>grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All release notes, in the browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>notes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -48,8 +48,9 @@ struct Look
 {
     const Palette &palette;
     const Settings &settings;
-    /// The terminal's width, in cells.
+    /// The terminal's width and height, in cells.
     int width = 80;
+    int height = 24;
     const greylock::ThemeSpec::Colors &c = palette.colors();
 };
 
@@ -701,6 +702,57 @@ Element quickAddWindow(const TuiState &state, const Look &look)
                     look);
 }
 
+/// The notes of the release now running, after an upgrade: their Markdown read plainly, its
+/// headings bold and its points wrapped under their bullets.
+Element whatsNewWindow(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    const int width = std::max(24, std::min(76, look.width - 8));
+    // Points, as written across several lines, joined, and code and emphasis marks dropped.
+    QStringList blocks;
+    for (QString line : state.whatsNewNotes().split(u'\n')) {
+        line.remove(u'`').remove(u"**"_s);
+        if (line.startsWith(u"  "_s) && !blocks.isEmpty() && !line.trimmed().isEmpty())
+            blocks.last() += u' ' + line.trimmed();
+        else
+            blocks.append(line.trimmed());
+    }
+    Elements rows;
+    for (const QString &block : std::as_const(blocks)) {
+        if (block.startsWith(u'#')) {
+            QString heading = block;
+            heading.remove(QRegularExpression(u"^#+\\s*"_s));
+            rows.push_back(label(heading) | bold | color(rgb(look.c.accent)));
+            continue;
+        }
+        const bool point = block.startsWith(u"- "_s);
+        const QString text = point ? block.mid(2) : block;
+        const int room = point ? width - 2 : width;
+        const QList<qsizetype> starts = wrapStarts(text, room);
+        for (qsizetype i = 0; i < starts.size(); ++i) {
+            const qsizetype to = i + 1 < starts.size() ? starts.at(i + 1) : text.size();
+            const QString part = text.mid(starts.at(i), to - starts.at(i)).trimmed();
+            rows.push_back(label((point ? (i == 0 ? u"• "_s : u"  "_s) : QString()) + part));
+        }
+    }
+    // As many as fit, from the first in view.
+    const int shown = std::max(4, look.height - 10);
+    const int top = std::min(state.whatsNewTop(), std::max(0, int(rows.size()) - shown));
+    Elements view(rows.begin() + top, rows.begin() + std::min<qsizetype>(rows.size(), top + shown));
+    view.push_back(text(""));
+    view.push_back(label(QObject::tr("j k scroll   Esc close   %1 ? every release's notes")
+                             .arg(look.settings.leaderKey() == u" " ? QObject::tr("Space")
+                                                                    : look.settings.leaderKey())) |
+                   color(rgb(look.c.textFaint)));
+    for (Element &each : view)
+        each = hbox({text(" "), each | flex, text(" ")});
+    return overPage(
+        window(label(QObject::tr(" What's new in %1 ").arg(state.whatsNewVersion())) | bold,
+               vbox(std::move(view))) |
+            size(WIDTH, EQUAL, width + 4) | color(rgb(look.c.text)) | bgcolor(rgb(look.c.surface)),
+        look);
+}
+
 /// The keys for what is open, at the bottom right.
 QString keysFor(const TuiState &state)
 {
@@ -875,6 +927,8 @@ Element render(const TuiState &state, const Look &look)
     Element page = vbox(std::move(parts));
     Element screen = hbox({text(" "), page | flex, text(" ")}) | color(rgb(look.c.text)) |
                      bgcolor(rgb(look.c.background));
+    if (!state.whatsNewVersion().isEmpty())
+        return dbox({screen, whatsNewWindow(state, look)});
     if (state.helpShown())
         return dbox({screen, help(state, look)});
     if (state.mode() == TuiState::Mode::Calendars)
@@ -948,7 +1002,7 @@ QString renderTui(const TuiState &state, const Settings &settings, const Palette
 {
     auto screen =
         ftxui::Screen::Create(ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height));
-    ftxui::Render(screen, render(state, Look{palette, settings, width}));
+    ftxui::Render(screen, render(state, Look{palette, settings, width, height}));
     // Without the escape codes for colors and styles.
     static const QRegularExpression codes(u"\x1b\\[[0-9;?]*[A-Za-z]"_s);
     return QString::fromStdString(screen.ToString()).remove(codes).remove(u'\r');
@@ -961,7 +1015,7 @@ int runTui(TuiState &state, const Settings &settings, const Palette &palette)
         const ftxui::Dimensions size = ftxui::Terminal::Size();
         // Less the header, its rule and the footer.
         state.setVisibleRows(size.dimy - 3);
-        return render(state, Look{palette, settings, size.dimx});
+        return render(state, Look{palette, settings, size.dimx, size.dimy});
     });
     auto keyed = ftxui::CatchEvent(view, [&](const ftxui::Event &event) {
         const QString key = keyName(event);
