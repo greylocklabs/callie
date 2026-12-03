@@ -1555,6 +1555,25 @@ void TestTui::completesCommandsWithTab()
     QCOMPARE(m_state->input(), u"month"_s);
     m_state->press(u"Escape"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Browse);
+    // A line brought back from before shows no menu, so the arrows stay with what was typed;
+    // changed by hand, the menu comes back and the arrows go to it.
+    m_state->press(u":"_s);
+    m_state->press(u"Up"_s);
+    QCOMPARE(m_state->input(), u"month"_s);
+    QVERIFY(m_state->commandMatches().isEmpty());
+    m_state->press(u"Backspace"_s);
+    m_state->press(u"Backspace"_s);
+    m_state->press(u"Backspace"_s);
+    QCOMPARE(m_state->input(), u"mo"_s);
+    QCOMPARE(m_state->commandMatches().size(), 1);
+    m_state->press(u"Down"_s);
+    QCOMPARE(m_state->commandSelected(), 0);
+    // One or two matches draw as one or two rows, no more.
+    drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 100, 40);
+    QVERIFY2(drawn.contains(u"month"_s) && drawn.contains(u"Month view"_s), qPrintable(drawn));
+    QVERIFY2(!drawn.contains(u"Week view"_s), qPrintable(drawn));
+    m_state->press(u"Escape"_s);
+    m_state->press(u"Escape"_s);
     // ? lists the commands too, a Tab away from the keys.
     m_state->press(u"?"_s);
     m_state->press(u"Tab"_s);

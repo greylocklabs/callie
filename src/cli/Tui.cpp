@@ -641,7 +641,7 @@ Element commandMenu(const TuiState &state, const Look &look)
     for (const TuiState::Command &command : commands)
         widest = std::max(widest, (command.name + u' ' + command.argument).trimmed().size());
     // As many as fit over the page, around the one chosen.
-    const int shown = std::max(3, std::min(int(commands.size()), look.height - 6));
+    const int shown = std::min(int(commands.size()), std::max(3, look.height - 6));
     const int chosen = state.commandSelected();
     const int first = std::clamp(chosen - shown + 1, 0, int(commands.size()) - shown);
     Elements rows;
