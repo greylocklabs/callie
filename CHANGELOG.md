@@ -3,6 +3,12 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Added
+
+- Shift+Tab in the terminal calendar goes back through the views, as Tab goes forward.
+
 ## 0.7.10 - 2026-12-02
 
 ### Added
