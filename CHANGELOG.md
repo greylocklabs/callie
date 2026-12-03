@@ -3,6 +3,14 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixed
+
+- The terminal calendar's `?` keys list lines up its descriptions after the longest key, with no
+  divider between its columns, and its popups no longer pick up stray line ends from the view
+  under them.
+
 ## 0.7.11 - 2026-12-02
 
 ### Added
