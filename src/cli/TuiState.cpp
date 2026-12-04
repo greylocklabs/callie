@@ -487,8 +487,7 @@ bool TuiState::run(const QString &id)
         stepDay(id == u"nextDay" ? 1 : -1);
     } else if (id == u"toggleGrid") {
         m_settings.setTerminalGrid(!m_settings.terminalGrid());
-        say(m_settings.terminalGrid() ? tr("Days and weeks as an hour grid.")
-                                      : tr("Days and weeks as lists."));
+        say(m_settings.terminalGrid() ? tr("Grid view") : tr("List view"));
         return true;
     } else if (id == u"firstEvent") {
         if (!m_events.isEmpty())
@@ -909,7 +908,7 @@ QList<TuiState::Command> TuiState::commands()
         {u"week"_s, {}, tr("Week view")},
         {u"month"_s, {}, tr("Month view")},
         {u"agenda"_s, tr("[days]"), tr("Agenda view, for so many days if given")},
-        {u"grid"_s, {}, tr("Days and weeks as an hour grid, or lists")},
+        {u"grid"_s, {}, tr("Grid view or list view")},
         {u"today"_s, {}, tr("Go to today")},
         {u"go"_s, tr("<date>"), tr("Go to a date, as friday or 2026-12-25")},
         {u"add"_s, tr("<event>"), tr("Add an event, as Lunch tomorrow 12-1pm")},

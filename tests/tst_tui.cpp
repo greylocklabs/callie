@@ -1165,8 +1165,9 @@ void TestTui::sharesTheAppsKeys()
     // and in an event's details its own.
     m_state->press(u"?"_s);
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 80, 24);
-    for (const QString &shown : {u": i"_s, u": w"_s, u"Next event"_s, u"Quit"_s,
-                                 u"Duplicate the event"_s, u"Grid or lists"_s, u"Go to a date"_s})
+    for (const QString &shown :
+         {u": i"_s, u": w"_s, u"Next event"_s, u"Quit"_s, u"Duplicate the event"_s,
+          u"Grid view or list view"_s, u"Go to a date"_s})
         QVERIFY2(drawn.contains(shown), qPrintable(shown + u"\n"_s + drawn));
     m_state->press(u"Escape"_s);
     m_state->press(u"Enter"_s);
@@ -1801,6 +1802,7 @@ void TestTui::showsDaysAsAnHourGrid()
     m_state->press(u"g"_s);
     QVERIFY(m_settings->terminalGrid());
     QVERIFY(m_state->grid());
+    QCOMPARE(m_state->message(), u"Grid view"_s);
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 60);
     // Hours down the side, the events at theirs, and a line across now, 13:40.
     QVERIFY2(drawn.contains(m_settings->times()->hour(9)), qPrintable(drawn));
@@ -1825,6 +1827,7 @@ void TestTui::showsDaysAsAnHourGrid()
     retype(u"grid"_s);
     m_state->press(u"Enter"_s);
     QVERIFY(!m_settings->terminalGrid());
+    QCOMPARE(m_state->message(), u"List view"_s);
 }
 
 void TestTui::movesWithinAndBetweenDaysInTheWeeksGrid()
