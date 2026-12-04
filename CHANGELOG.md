@@ -14,6 +14,11 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   takes and does. Typing narrows it, Tab takes the best match, and Up and Down choose. Tab in `?`
   lists the commands too.
 
+### Changed
+
+- The terminal calendar's grid switch says "Grid view" and "List view", and `?` and the `:` menu
+  name it the same way.
+
 ### Fixed
 
 - The terminal calendar's `?` keys list lines up its descriptions after the longest key, with no

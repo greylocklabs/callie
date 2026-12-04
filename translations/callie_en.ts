@@ -3963,7 +3963,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Grid or lists</source>
+        <source>Grid view or list view</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4448,14 +4448,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Days and weeks as an hour grid.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Days and weeks as lists.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 is not an invitation.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4469,6 +4461,14 @@
     </message>
     <message>
         <source>Nothing copied; y copies the selected event.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grid view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List view</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4512,7 +4512,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Days and weeks as an hour grid, or lists</source>
+        <source>Grid view or list view</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
