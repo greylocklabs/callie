@@ -42,6 +42,17 @@
   </categories>
 
   <releases>
+    <release version="0.7.12" date="2026-12-03">
+      <description>
+        <ul>
+          <li>The terminal calendar shows what is new on its first open after an upgrade, as the app does, and whichever opens first shows it once. The leader then ?, or :release-notes, opens every release's notes in the browser.</li>
+          <li>: in the terminal calendar shows a menu of its commands just above the line, each with what it takes and does. Typing narrows it, Tab takes the best match, and Up and Down choose. Tab in ? lists the commands too.</li>
+          <li>The terminal calendar's grid switch says "Grid view" and "List view", and ? and the : menu name it the same way.</li>
+          <li>The terminal calendar's ? keys list lines up its descriptions after the longest key, with no divider between its columns, and its popups no longer pick up stray line ends from the view under them.</li>
+          <li>Moving through the terminal calendar's lists no longer shifts or squeezes the selected event's title to show its place: what does not fit is cut off with "...", the same in every row.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.11" date="2026-12-02">
       <description>
         <ul>
