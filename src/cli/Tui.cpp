@@ -1020,11 +1020,12 @@ Element render(const TuiState &state, const Look &look)
                          state.view() == TuiState::View::Month);
     Elements parts = {header(state, look), separatorLight() | color(rgb(look.c.hairline)),
                       headed ? body | flex : body | yframe | flex};
+    // The menus sit right above the line typed, with the keys above them.
+    parts.push_back(keysLine(state, look));
     if (Element menu = placesMenu(state, look))
         parts.push_back(menu);
     if (Element menu = commandMenu(state, look))
         parts.push_back(menu);
-    parts.push_back(keysLine(state, look));
     parts.push_back(footer(state, look));
     Element page = vbox(std::move(parts));
     Element screen = hbox({text(" "), page | flex, text(" ")}) | color(rgb(look.c.text)) |
