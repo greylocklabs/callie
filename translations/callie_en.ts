@@ -1799,6 +1799,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>address? optional   Tab people   Enter save   Esc cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Enter save   Esc cancel</source>
         <translation type="unfinished"></translation>
     </message>

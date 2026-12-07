@@ -910,12 +910,18 @@ QString TuiState::guestsBefore(const QString &line)
 void TuiState::suggestPeople()
 {
     m_people.clear();
-    const QString typing = m_input.mid(guestsBefore(m_input).size());
+    QString typing = m_input.mid(guestsBefore(m_input).size());
+    while (typing.endsWith(u'?'))
+        typing.chop(1);
     if (!m_contacts || typing.isEmpty())
         return;
     // Those already on the list, and the user, are not offered again.
     QStringList listed =
         guestsBefore(m_input).split(QRegularExpression(u"[,\\s]+"_s), Qt::SkipEmptyParts);
+    for (QString &guest : listed) {
+        while (guest.endsWith(u'?'))
+            guest.chop(1);
+    }
     if (const std::optional<Event> event = editing()) {
         for (const Guest &guest : event->guests) {
             if (guest.self)
@@ -1164,9 +1170,23 @@ void TuiState::submit()
         case Field::Repeats: options.repeat = text; break;
         case Field::Reminders: options.remind = text; break;
         case Field::TimeZone: options.zone = text; break;
-        case Field::Guests:
-            options.guests = text.split(QRegularExpression(u"[,\\s]+"_s), Qt::SkipEmptyParts);
+        case Field::Guests: {
+            QStringList guests;
+            QStringList optional;
+            for (QString guest : text.split(QRegularExpression(u"[,\\s]+"_s), Qt::SkipEmptyParts)) {
+                const bool marked = guest.endsWith(u'?');
+                while (guest.endsWith(u'?'))
+                    guest.chop(1);
+                if (guest.isEmpty())
+                    continue;
+                guests.append(guest);
+                if (marked)
+                    optional.append(guest);
+            }
+            options.guests = guests;
+            options.optionalGuests = optional;
             break;
+        }
         case Field::Notes: options.notes = text; break;
         case Field::AllDay:
         case Field::Call: break;
@@ -1552,9 +1572,10 @@ QString TuiState::fieldValue(const Event &event, Field field) const
                                        : QString::fromUtf8(times.zone().id());
     case Field::Guests: {
         QStringList guests;
+        // An optional guest is marked with a ? after the address.
         for (const Guest &guest : event.guests) {
             if (!guest.self)
-                guests.append(guest.email);
+                guests.append(guest.optional ? guest.email + u'?' : guest.email);
         }
         return guests.join(u", "_s);
     }
