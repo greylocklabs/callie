@@ -4728,6 +4728,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is already there; Enter again replaces it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>There is nothing to save.</source>
         <translation type="unfinished"></translation>
     </message>
