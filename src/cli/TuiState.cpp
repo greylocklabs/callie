@@ -1408,7 +1408,11 @@ std::optional<Event> TuiState::findEditing() const
 
 std::optional<Event> TuiState::editing() const
 {
-    if (m_mode != Mode::Editing && !(m_mode == Mode::Typing && m_typing == Typing::Field))
+    // The form stays while it asks which occurrences a change is for.
+    const bool asking =
+        m_mode == Mode::Confirming && m_changes && m_confirmingFrom == Mode::Editing;
+    if (m_mode != Mode::Editing && !(m_mode == Mode::Typing && m_typing == Typing::Field) &&
+        !asking)
         return std::nullopt;
     if (const std::optional<Event> event = findEditing())
         return event;

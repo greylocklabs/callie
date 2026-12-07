@@ -773,6 +773,8 @@ void TestTui::asksWhichOccurrencesAChangeIsFor()
     QVERIFY(m_state->question().contains(u"Standup"_s));
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
     QVERIFY2(drawn.contains(u"f this and following"_s), qPrintable(drawn));
+    // The form stays in view while asking.
+    QVERIFY2(drawn.contains(u"Starts"_s) && drawn.contains(u"Standup"_s), qPrintable(drawn));
 
     // Esc goes back to the form, changing nothing.
     m_state->press(u"Escape"_s);
