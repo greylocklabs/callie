@@ -207,7 +207,8 @@ void TestRepeat::parsesTypedRepeats()
     // What the form cannot say, or words it cannot read, are not taken.
     for (const QString &wrong :
          {u"fortnightly"_s, u"every 0 weeks"_s, u"weekly on someday"_s, u"monthly on day 14"_s,
-          u"monthly on the second wednesday"_s, u"daily until whenever"_s, u"daily on monday"_s})
+          u"monthly on the second wednesday"_s, u"daily until whenever"_s, u"daily on monday"_s,
+          u"daily, 0 times"_s, u"daily, 99999999999 times"_s})
         QVERIFY2(!Repeat::parse(wrong, start), qPrintable(wrong));
 }
 
