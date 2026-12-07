@@ -34,6 +34,10 @@ inline const QByteArray kWebLinkProperty = QByteArrayLiteral("X-CALLIE-WEB-LINK"
 /// were set here, so a provider that keeps its own default is told even when there are none.
 inline const QByteArray kRemindersProperty = QByteArrayLiteral("X-CALLIE-REMINDERS");
 
+/// A file name for saving `name` as .ics, such as "book-club.ics": letters in any script stay and
+/// the rest become dashes.
+[[nodiscard]] QString fileNameFor(const QString &name);
+
 /// The VEVENTs in iCalendar text, or empty with `error` set when it cannot
 /// be read. Other components, such as to-dos, are left out.
 [[nodiscard]] Group parse(QByteArrayView text, QString *error = nullptr);

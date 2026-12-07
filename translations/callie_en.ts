@@ -1823,6 +1823,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Save as: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source> Tab commands   Esc close </source>
         <translation type="unfinished"></translation>
     </message>
@@ -4075,6 +4079,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Email the guests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save it as an .ics file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Copy it as JSON, in developer mode</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4516,6 +4528,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has no other guests.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Turn on developer mode to copy events as JSON.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4709,6 +4725,18 @@
     </message>
     <message>
         <source>Could not read an event from %1; try Lunch tomorrow 12-1pm.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to save.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Callie could not save %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 to %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

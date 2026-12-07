@@ -8,6 +8,7 @@
 #include "callie/SampleSource.h"
 #include "callie/Settings.h"
 
+#include <QFile>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -55,6 +56,16 @@ private:
 };
 
 } // namespace
+
+/// Saves an event as a small .ics naming its uid, as a calendar that can be saved as a file does.
+class ExportingSource : public SampleSource
+{
+public:
+    QByteArray exportEvents(const QString &, const QString &uid, QString *) const override
+    {
+        return "BEGIN:VCALENDAR\r\nUID:" + uid.toUtf8() + "\r\nEND:VCALENDAR\r\n";
+    }
+};
 
 /// Says a move is done before it shows, as Google's cache catches up a moment after.
 class LaggingSource : public SampleSource
@@ -131,6 +142,7 @@ private Q_SLOTS:
     void offersPeopleUnderGuests();
     void marksGuestsOptional();
     void showsDeveloperDetails();
+    void emailsGuestsAndSavesAsIcs();
     void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
@@ -1645,6 +1657,54 @@ void TestTui::showsDeveloperDetails()
     QCOMPARE(json.value(u"calendarId"_s).toString(), event.calendarId);
     QCOMPARE(json.value(u"summary"_s).toString(), u"Dentist"_s);
     QCOMPARE(json.value(u"start"_s).toString(), event.start.toUTC().toString(Qt::ISODateWithMs));
+}
+
+void TestTui::emailsGuestsAndSavesAsIcs()
+{
+    m_state.reset();
+    m_queue.reset();
+    m_source = std::make_unique<ExportingSource>();
+    m_source->setNow([] { return kNow; });
+    m_queue = std::make_unique<QueuedSource>(*m_source, QString());
+    m_queue->setNow([] { return kNow; });
+    m_state = std::make_unique<TuiState>(*m_queue, *m_settings, [] { return kNow; });
+    QList<QVariantList> opened;
+    connect(m_state.get(), &TuiState::openRequested, this,
+            [&opened](const QUrl &url) { opened.append({url}); });
+    // One with no other guests says so.
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"Enter"_s);
+    m_state->press(u"E"_s);
+    QVERIFY(m_state->messageIsError());
+    QVERIFY(opened.isEmpty());
+    m_state->press(u"Escape"_s);
+    m_state->press(m_settings->leaderKey());
+    m_state->press(u"a"_s);
+    QVERIFY(select(u"Standup"_s));
+    const Event standup = *m_state->current();
+    QVERIFY(!standup.attendees.isEmpty());
+    m_state->press(u"Enter"_s);
+    m_state->press(u"E"_s);
+    QCOMPARE(opened.size(), 1);
+    const QUrl mail = opened.first().first().toUrl();
+    QCOMPARE(mail.scheme(), u"mailto"_s);
+    QVERIFY(mail.path().contains(standup.attendees.first()));
+
+    // Saved where it is typed, with the event's details still in view.
+    m_state->press(u"S"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    QVERIFY2(m_state->input().endsWith(u"/standup.ics"_s), qPrintable(m_state->input()));
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
+    QVERIFY2(drawn.contains(u"Save as:"_s) && drawn.contains(u"When"_s), qPrintable(drawn));
+    const QString path = m_dir->filePath(u"standup.ics"_s);
+    retype(path);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Details);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QFile saved(path);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    const QByteArray ics = saved.readAll();
+    QVERIFY(ics.contains("UID:" + standup.uid.toUtf8()));
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
