@@ -641,7 +641,7 @@ Element commandMenu(const TuiState &state, const Look &look)
     for (const TuiState::Command &command : commands)
         widest = std::max(widest, (command.name + u' ' + command.argument).trimmed().size());
     // As many as fit over the page, around the one chosen.
-    const int shown = std::min(int(commands.size()), std::max(3, look.height - 6));
+    const int shown = std::min(int(commands.size()), std::max(3, look.height - 7));
     const int chosen = state.commandSelected();
     const int first = std::clamp(chosen - shown + 1, 0, int(commands.size()) - shown);
     Elements rows;
@@ -897,9 +897,6 @@ Element footer(const TuiState &state, const Look &look)
         left = label(state.question()) | bold | color(rgb(look.c.danger));
     if (state.count() > 0)
         left = label(QString::number(state.count())) | bold | color(rgb(look.c.accent));
-    if (state.pending() == u"leader")
-        left = label(leaderHint(look.width - int(keysFor(state).size()) - 2)) |
-               color(rgb(look.c.accent));
     // A new event's line is typed in its own box over the calendar.
     if (state.mode() == TuiState::Mode::Typing && state.typing() != TuiState::Typing::NewEvent) {
         QString prompt;
@@ -921,7 +918,17 @@ Element footer(const TuiState &state, const Look &look)
         left = hbox({label(prompt) | bold | color(rgb(look.c.accent)), label(line.left(at)), cursor,
                      label(line.mid(at + 1))});
     }
-    return hbox({left, filler(), label(keysFor(state)) | color(rgb(look.c.textFaint))});
+    return hbox({left, filler()});
+}
+
+/// The keys that work now, on a line of their own so the status line keeps its width: after the
+/// leader, what each key after it does.
+Element keysLine(const TuiState &state, const Look &look)
+{
+    using namespace ftxui;
+    if (state.pending() == u"leader")
+        return hbox({label(leaderHint(look.width - 2)) | color(rgb(look.c.accent)), filler()});
+    return hbox({label(keysFor(state)) | color(rgb(look.c.textFaint)), filler()});
 }
 
 Element help(const TuiState &state, const Look &look)
@@ -1017,6 +1024,7 @@ Element render(const TuiState &state, const Look &look)
         parts.push_back(menu);
     if (Element menu = commandMenu(state, look))
         parts.push_back(menu);
+    parts.push_back(keysLine(state, look));
     parts.push_back(footer(state, look));
     Element page = vbox(std::move(parts));
     Element screen = hbox({text(" "), page | flex, text(" ")}) | color(rgb(look.c.text)) |
@@ -1113,8 +1121,8 @@ int runTui(TuiState &state, const Settings &settings, const Palette &palette)
     auto screen = ftxui::ScreenInteractive::Fullscreen();
     auto view = ftxui::Renderer([&] {
         const ftxui::Dimensions size = ftxui::Terminal::Size();
-        // Less the header, its rule and the footer.
-        state.setVisibleRows(size.dimy - 3);
+        // Less the header, its rule, the keys and the status line.
+        state.setVisibleRows(size.dimy - 4);
         state.setWhatsNewLastTop(whatsNewLastTop(state, size.dimx, size.dimy));
         return render(state, Look{palette, settings, size.dimx, size.dimy});
     });
