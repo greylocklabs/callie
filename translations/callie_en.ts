@@ -1767,6 +1767,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>f this and following   a all events   Esc cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>t this event   f this and following   a all events   Esc cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>t this event   a all events   Esc cancel</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4597,6 +4605,10 @@
     </message>
     <message>
         <source>That did not work.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change %1, which repeats:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

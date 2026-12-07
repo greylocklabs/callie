@@ -839,6 +839,10 @@ QString keysFor(const TuiState &state)
         return keys.join(u"   "_s);
     }
     case TuiState::Mode::Confirming:
+        if (state.askingSeriesOnly())
+            return QObject::tr("f this and following   a all events   Esc cancel");
+        if (state.askingChange())
+            return QObject::tr("t this event   f this and following   a all events   Esc cancel");
         return state.askingScope() ? QObject::tr("t this event   a all events   Esc cancel")
                                    : QObject::tr("y delete   n keep");
     case TuiState::Mode::Editing:
@@ -984,12 +988,14 @@ Element help(const TuiState &state, const Look &look)
 Element render(const TuiState &state, const Look &look)
 {
     using namespace ftxui;
+    const bool confirming = state.mode() == TuiState::Mode::Confirming;
+    // What a question about the event was asked from stays in view while it is asked.
     const bool editing =
         state.mode() == TuiState::Mode::Editing ||
-        (state.mode() == TuiState::Mode::Typing && state.typing() == TuiState::Typing::Field);
-    // The details stay in view while a question about the event is asked.
+        (state.mode() == TuiState::Mode::Typing && state.typing() == TuiState::Typing::Field) ||
+        (confirming && state.askingChange() && state.confirmingFrom() == TuiState::Mode::Editing);
     const bool details =
-        state.mode() == TuiState::Mode::Details || state.mode() == TuiState::Mode::Confirming;
+        state.mode() == TuiState::Mode::Details || (confirming && !state.askingChange());
     const bool found = state.mode() == TuiState::Mode::Found ||
                        (state.mode() == TuiState::Mode::Typing &&
                         state.typing() == TuiState::Typing::Search && !state.input().isEmpty());

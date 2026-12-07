@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands.h"
 #include "callie/CalendarSource.h"
 #include "callie/PlaceSearch.h"
 #include "callie/QuickAdd.h"
@@ -21,7 +22,6 @@ class Settings;
 namespace callie::cli {
 
 class Commands;
-struct EditOptions;
 
 /// What the TUI shows and how keys change it, apart from drawing it, so it can
 /// be tested without a terminal. The keys follow the app's vi mode.
@@ -145,6 +145,12 @@ public:
     /// While confirming: what is asked, and whether it asks about one occurrence or the series.
     [[nodiscard]] QString question() const;
     [[nodiscard]] bool askingScope() const { return m_askScope; }
+    /// Whether what is confirmed is a change, which may also go to the occurrences after this one.
+    [[nodiscard]] bool askingChange() const { return m_changes.has_value(); }
+    /// Whether that change is to the repeat, which only the series can take.
+    [[nodiscard]] bool askingSeriesOnly() const { return m_seriesOnly; }
+    /// The mode a change being confirmed came from, and goes back to.
+    [[nodiscard]] Mode confirmingFrom() const { return m_confirmingFrom; }
     /// Whether `event` is one occurrence of a series, so a change may be to it or to all.
     [[nodiscard]] static bool repeats(const Event &event);
     /// What the last action did, or why it could not.
@@ -218,6 +224,9 @@ private:
     bool startEditing(const Event &event);
     /// Changes the event being edited, or `event`, as `options` says.
     void change(const QString &id, const EditOptions &options, const QString &scope = {});
+    /// Changes `event`, first asking which occurrences when it repeats; with `seriesOnly`, the
+    /// change is to the repeat, so it goes to this and the following occurrences or to all.
+    void changeAsking(const Event &event, const EditOptions &options, bool seriesOnly = false);
     /// A copy of the event copied with y, on the selected event's day at its own time.
     void paste();
     void submit();
@@ -311,6 +320,10 @@ private:
     std::optional<Event> m_confirming;
     QString m_answer;
     bool m_askScope = false;
+    /// A change waiting for which occurrences it is for, and the mode to go back to after.
+    std::optional<EditOptions> m_changes;
+    bool m_seriesOnly = false;
+    Mode m_confirmingFrom = Mode::Details;
 };
 
 } // namespace callie::cli

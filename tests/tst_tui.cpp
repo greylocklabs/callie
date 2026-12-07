@@ -144,6 +144,7 @@ private Q_SLOTS:
     void fillsInANewEventsForm();
     void setsRemindersAndATimeZoneInTheForm();
     void changesARepeatFromAnOccurrence();
+    void asksWhichOccurrencesAChangeIsFor();
     void callFieldIsTheEventsOwnCall();
     void selectingARowNeverMovesItsTitle();
     void detailsOpenPlacesAndCopyLinks();
@@ -748,8 +749,56 @@ void TestTui::changesARepeatFromAnOccurrence()
     m_state->press(u"Enter"_s);
     retype(u"daily"_s);
     m_state->press(u"Enter"_s);
+    // Only this and the following occurrences, or all of them, can take a repeat.
+    QCOMPARE(m_state->mode(), TuiState::Mode::Confirming);
+    QVERIFY(m_state->askingSeriesOnly());
+    QVERIFY(!m_state->press(u"t"_s));
+    m_state->press(u"a"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
     QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
     QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Repeats), u"daily"_s);
+}
+
+void TestTui::asksWhichOccurrencesAChangeIsFor()
+{
+    QVERIFY(select(u"Standup"_s));
+    const QString series = m_state->current()->seriesId;
+    const QString chosen = m_state->current()->eventId;
+    m_state->press(u"e"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"Daily sync"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Confirming);
+    QVERIFY(m_state->askingChange() && !m_state->askingSeriesOnly());
+    QVERIFY(m_state->question().contains(u"Standup"_s));
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
+    QVERIFY2(drawn.contains(u"f this and following"_s), qPrintable(drawn));
+
+    // Esc goes back to the form, changing nothing.
+    m_state->press(u"Escape"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QCOMPARE(m_state->editing()->summary, u"Standup"_s);
+
+    // This event alone.
+    m_state->press(u"Enter"_s);
+    retype(u"Daily sync"_s);
+    m_state->press(u"Enter"_s);
+    m_state->press(u"t"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    int renamed = 0;
+    int kept = 0;
+    for (const Event &e :
+         m_queue->eventsBetween(kNow.addDays(-7), kNow.addDays(28), QTimeZone::UTC)) {
+        if (e.eventId == chosen)
+            QCOMPARE(e.summary, u"Daily sync"_s);
+        if (e.seriesId == series && e.summary == u"Daily sync"_s)
+            ++renamed;
+        else if (e.seriesId == series)
+            ++kept;
+    }
+    QCOMPARE(renamed, 1);
+    QVERIFY(kept >= 1);
 }
 
 void TestTui::setsRemindersAndATimeZoneInTheForm()
@@ -1451,6 +1500,7 @@ void TestTui::offersPlacesUnderWhere()
     QVERIFY(m_state->places().isEmpty());
     QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
     m_state->press(u"Enter"_s);
+    m_state->press(u"t"_s);
     QCOMPARE(m_state->editing()->location, u"Clinic"_s);
     // Esc puts the menu away first, then leaves the field.
     m_state->press(u"Enter"_s);

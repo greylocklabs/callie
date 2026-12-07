@@ -1099,9 +1099,11 @@ void TuiState::submit()
         case Field::AllDay:
         case Field::Call: break;
         }
-        // A repeat belongs to the whole series, so changing it from an occurrence changes that.
-        change(Commands::reference(*event), options,
-               which == Field::Repeats ? u"all"_s : QString());
+        // A calendar holds the whole series, so a move to another needs no question.
+        if (which == Field::Calendar)
+            change(Commands::reference(*event), options, u"all"_s);
+        else
+            changeAsking(*event, options, which == Field::Repeats);
         return;
     }
     if (text.isEmpty()) {
@@ -1124,7 +1126,7 @@ void TuiState::submit()
         }
         EditOptions options;
         options.start = text;
-        change(Commands::reference(*event), options);
+        changeAsking(*event, options);
         return;
     }
     // From the quick add box, the event is made and its fields listed to fill in the rest.
@@ -1267,7 +1269,7 @@ bool TuiState::pressEditing(const QString &key)
                 options.allDay = !event->allDay;
             else
                 options.video = !hasCall(*event);
-            change(Commands::reference(*event), options);
+            changeAsking(*event, options);
             return true;
         }
         if (key == u" ")
@@ -1291,6 +1293,8 @@ void TuiState::confirm(const Event &event, const QString &answer)
 {
     m_confirming = event;
     m_answer = answer;
+    m_changes.reset();
+    m_seriesOnly = false;
     m_askScope = repeats(event);
     m_mode = Mode::Confirming;
     Q_EMIT changed();
@@ -1301,6 +1305,8 @@ QString TuiState::question() const
     if (!m_confirming)
         return {};
     const QString name = m_confirming->summary;
+    if (m_changes)
+        return tr("Change %1, which repeats:").arg(name);
     if (m_answer.isEmpty())
         return m_askScope ? tr("Delete %1, which repeats:").arg(name) : tr("Delete %1?").arg(name);
     return tr("Answer %1, which repeats:").arg(name);
@@ -1311,13 +1317,18 @@ bool TuiState::pressConfirming(const QString &key)
     if (!m_confirming)
         return false;
     QString scope;
-    if (m_askScope && (key == u"t" || key == u"a")) {
-        scope = key == u"t" ? u"this"_s : u"all"_s;
+    if (m_askScope && key == u"t" && !m_seriesOnly) {
+        scope = u"this"_s;
+    } else if (m_askScope && key == u"f" && m_changes) {
+        scope = u"following"_s;
+    } else if (m_askScope && key == u"a") {
+        scope = u"all"_s;
     } else if (!m_askScope && key == u"y") {
         scope = u"this"_s;
     } else if (key == u"Escape" || key == u"q" || (!m_askScope && key == u"n")) {
+        m_mode = m_changes ? m_confirmingFrom : Mode::Details;
         m_confirming.reset();
-        m_mode = Mode::Details;
+        m_changes.reset();
         Q_EMIT changed();
         return true;
     } else {
@@ -1326,6 +1337,11 @@ bool TuiState::pressConfirming(const QString &key)
     const QString id = Commands::reference(*m_confirming);
     const QString answer = m_answer;
     m_confirming.reset();
+    if (const std::optional<EditOptions> changes = std::exchange(m_changes, std::nullopt)) {
+        m_mode = m_confirmingFrom;
+        change(id, *changes, scope);
+        return true;
+    }
     // A deleted event's details close; an answered one's stay open.
     m_mode = answer.isEmpty() ? Mode::Browse : Mode::Details;
     if (answer.isEmpty()) {
@@ -1507,6 +1523,22 @@ void TuiState::addAndOpen(const QString &text)
         }
     }
     selectFirstOf(m_day);
+}
+
+void TuiState::changeAsking(const Event &event, const EditOptions &options, bool seriesOnly)
+{
+    if (!repeats(event)) {
+        change(Commands::reference(event), options);
+        return;
+    }
+    m_confirming = event;
+    m_answer.clear();
+    m_changes = options;
+    m_seriesOnly = seriesOnly;
+    m_askScope = true;
+    m_confirmingFrom = m_mode;
+    m_mode = Mode::Confirming;
+    Q_EMIT changed();
 }
 
 void TuiState::change(const QString &id, const EditOptions &options, const QString &scope)
