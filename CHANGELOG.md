@@ -9,6 +9,7 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - The terminal calendar's Guests field suggests people from your contacts and the guests of your
   events as an address is typed, as the app does.
+- A `?` after an address in the terminal calendar's Guests field makes that guest optional.
 
 ### Changed
 
