@@ -5,6 +5,11 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 ## Unreleased
 
+### Added
+
+- The terminal calendar's Guests field suggests people from your contacts and the guests of your
+  events as an address is typed, as the app does.
+
 ### Changed
 
 - The terminal calendar shows its keys on a line of their own above the status line, so messages
