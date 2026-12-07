@@ -527,6 +527,17 @@ Element detailsView(const TuiState &state, const Look &look)
         for (const QString &line : notes.split(u'\n'))
             rows.push_back(paragraph(line.toStdString()));
     }
+    // For debugging, with developer mode on, as the app shows them.
+    if (look.settings.developerMode()) {
+        rows.push_back(text(""));
+        const auto id = [&](const QString &name, const QString &value) {
+            rows.push_back(row(name, label(value) | color(rgb(look.c.textFaint))));
+        };
+        id(QObject::tr("Event"), event.eventId);
+        id(QObject::tr("Series"), event.seriesId);
+        id(QObject::tr("Calendar"), event.calendarId);
+        id(QObject::tr("UID"), event.uid);
+    }
     return vbox(std::move(rows));
 }
 

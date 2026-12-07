@@ -1703,6 +1703,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>UID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No calendars yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4063,6 +4075,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Copy it as JSON, in developer mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delete the event</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4497,6 +4513,14 @@
     </message>
     <message>
         <source>Copied %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on developer mode to copy events as JSON.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied %1 as JSON.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
