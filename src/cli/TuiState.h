@@ -273,6 +273,8 @@ private:
     bool m_editSettings = false;
     PlaceSearch m_places;
     QUrl m_placeServer;
+    /// The file Save as .ics found already there, which Enter again replaces.
+    QString m_replacing;
     QPointer<ContactBook> m_contacts;
     /// The people suggested for the address being typed in Guests.
     QVariantList m_people;

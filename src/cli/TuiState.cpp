@@ -16,6 +16,7 @@
 #include "greylock/ReleaseNotes.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QHash>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -620,6 +621,7 @@ bool TuiState::pressDetails(const QString &key)
                        ics::fileNameFor(event->summary);
         if (const QString home = QDir::homePath(); path.startsWith(home + u'/'))
             path = u'~' + path.mid(home.size());
+        m_replacing.clear();
         startTyping(Typing::Save, path);
         Q_EMIT changed();
         return true;
@@ -1234,6 +1236,13 @@ void TuiState::submit()
             changeAsking(*event, options, which == Field::Repeats);
         return;
     }
+    if (m_typing == Typing::Save) {
+        m_mode = Mode::Details;
+        if (!text.isEmpty())
+            saveEvent(text);
+        Q_EMIT changed();
+        return;
+    }
     if (text.isEmpty()) {
         Q_EMIT changed();
         return;
@@ -1244,11 +1253,6 @@ void TuiState::submit()
     }
     if (m_typing == Typing::Date) {
         goTo(text);
-        return;
-    }
-    if (m_typing == Typing::Save) {
-        m_mode = Mode::Details;
-        saveEvent(text);
         return;
     }
     if (m_typing == Typing::Move) {
@@ -1673,6 +1677,14 @@ void TuiState::saveEvent(const QString &path)
     QString file = path;
     if (file == u"~" || file.startsWith(u"~/"))
         file = QDir::homePath() + file.mid(1);
+    // A file already there is replaced only once Enter is pressed again for it.
+    if (QFileInfo::exists(file) && std::exchange(m_replacing, QString()) != file) {
+        startTyping(Typing::Save, path);
+        m_replacing = file;
+        say(tr("%1 is already there; Enter again replaces it.").arg(path), true);
+        return;
+    }
+    m_replacing.clear();
     QString error;
     const QByteArray data = m_source->exportEvents(event->calendarId, event->uid, &error);
     if (data.isEmpty()) {

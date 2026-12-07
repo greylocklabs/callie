@@ -1705,6 +1705,32 @@ void TestTui::emailsGuestsAndSavesAsIcs()
     QVERIFY(saved.open(QIODevice::ReadOnly));
     const QByteArray ics = saved.readAll();
     QVERIFY(ics.contains("UID:" + standup.uid.toUtf8()));
+    saved.close();
+
+    // A file already there is replaced only on a second Enter.
+    QVERIFY(saved.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    saved.write("kept");
+    saved.close();
+    m_state->press(u"S"_s);
+    retype(path);
+    m_state->press(u"Enter"_s);
+    QVERIFY(m_state->messageIsError());
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    QCOMPARE(m_state->input(), path);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    QCOMPARE(saved.readAll(), QByteArray("kept"));
+    saved.close();
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Details);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    QVERIFY(saved.readAll().contains("UID:"));
+    saved.close();
+
+    // An empty line saves nothing and goes back to the details.
+    m_state->press(u"S"_s);
+    retype(QString());
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Details);
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
