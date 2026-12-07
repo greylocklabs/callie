@@ -12,6 +12,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - A `?` after an address in the terminal calendar's Guests field makes that guest optional.
 - With developer mode on, the terminal calendar's event details show the event's ids, and `J`
   copies it as JSON, as the app does.
+- In the terminal calendar's event details, `E` emails the guests and `S` saves the event as an
+  .ics file, as the app's buttons do.
 
 ### Changed
 
