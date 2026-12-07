@@ -3,6 +3,13 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixed
+
+- Changing a repeating event in the terminal calendar asks whether to change this event, this and
+  the following ones, or all of them, as the app does, rather than changing only the one chosen.
+
 ## 0.7.12 - 2026-12-03
 
 ### Added
