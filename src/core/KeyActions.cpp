@@ -146,6 +146,8 @@ QList<KeyAction> keyActions()
             u"c"_s, {}, true, W::Terminal),
         act(u"join"_s, KeyActions::tr("Join the call"), u"events"_s, {}, u"o"_s, {}, true,
             W::Terminal),
+        act(u"copyJson"_s, KeyActions::tr("Copy it as JSON, in developer mode"), u"events"_s, {},
+            u"J"_s, {}, true, W::Terminal),
         act(u"delete"_s, KeyActions::tr("Delete the event"), u"events"_s, {}, u"x"_s, {}, true,
             W::Terminal),
         act(u"changeOpen"_s, KeyActions::tr("Change the event"), u"events"_s, {}, u"e"_s, {}, true,

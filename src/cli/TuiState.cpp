@@ -15,6 +15,7 @@
 #include "greylock/ReleaseNotes.h"
 
 #include <QHash>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTextDocumentFragment>
@@ -598,6 +599,16 @@ bool TuiState::pressDetails(const QString &key)
         }
         Q_EMIT copyRequested(link.toString());
         say(tr("Copied %1.").arg(link.toString()));
+        return true;
+    }
+    if (id == u"copyJson") {
+        if (!m_settings.developerMode()) {
+            say(tr("Turn on developer mode to copy events as JSON."), true);
+            return true;
+        }
+        Q_EMIT copyRequested(
+            QString::fromUtf8(QJsonDocument(event->toJson()).toJson(QJsonDocument::Indented)));
+        say(tr("Copied %1 as JSON.").arg(event->summary));
         return true;
     }
     if (id == u"join") {

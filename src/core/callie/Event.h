@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QMetaType>
 #include <QString>
 #include <QStringList>
@@ -93,6 +94,8 @@ public:
     /// The call Join opens: the provider's own web link, else the first call
     /// link in the place or notes, such as a Zoom link pasted into an invitation.
     [[nodiscard]] QUrl joinUrl() const;
+    /// Its own fields, under the names the app's event model gives them, for debugging.
+    [[nodiscard]] QJsonObject toJson() const;
 
     /// Where an overlapping event sits, filled in by the view model: in column
     /// `lane` of the `laneCount` its overlapping events share, stepped in by

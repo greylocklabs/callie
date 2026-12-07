@@ -9,6 +9,8 @@
 #include "callie/Settings.h"
 
 #include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -128,6 +130,7 @@ private Q_SLOTS:
     void offersPlacesUnderWhere();
     void offersPeopleUnderGuests();
     void marksGuestsOptional();
+    void showsDeveloperDetails();
     void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
@@ -1615,6 +1618,33 @@ void TestTui::marksGuestsOptional()
     m_state->press(u"Enter"_s);
     QVERIFY(!optionalOf(u"priya@example.com"_s));
     QVERIFY(optionalOf(u"pat@example.com"_s));
+}
+
+void TestTui::showsDeveloperDetails()
+{
+    QVERIFY(select(u"Dentist"_s));
+    const Event event = *m_state->current();
+    m_state->press(u"Enter"_s);
+    QSignalSpy copied(m_state.get(), &TuiState::copyRequested);
+    // Off, neither the ids nor the JSON.
+    QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 40);
+    QVERIFY2(!drawn.contains(u"UID"_s), qPrintable(drawn));
+    m_state->press(u"J"_s);
+    QVERIFY(m_state->messageIsError());
+    QCOMPARE(copied.size(), 0);
+
+    m_settings->setDeveloperMode(true);
+    drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 40);
+    QVERIFY2(drawn.contains(u"UID"_s) && drawn.contains(event.uid), qPrintable(drawn));
+    QVERIFY(drawn.contains(event.eventId));
+    m_state->press(u"J"_s);
+    QCOMPARE(copied.size(), 1);
+    const QJsonObject json =
+        QJsonDocument::fromJson(copied.first().first().toString().toUtf8()).object();
+    QCOMPARE(json.value(u"eventId"_s).toString(), event.eventId);
+    QCOMPARE(json.value(u"calendarId"_s).toString(), event.calendarId);
+    QCOMPARE(json.value(u"summary"_s).toString(), u"Dentist"_s);
+    QCOMPARE(json.value(u"start"_s).toString(), event.start.toUTC().toString(Qt::ISODateWithMs));
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
