@@ -1584,6 +1584,18 @@ QString TuiState::fieldName(Field field)
     return {};
 }
 
+QString TuiState::repeatWords(const Event &event) const
+{
+    const Times &times = *m_settings.times();
+    const QDate day = times.date(event.start).date();
+    const QString choice = Repeat::choiceOf(event.recurrence, day);
+    if (choice != u"custom")
+        return Repeat::describe(choice, day);
+    const std::optional<Repeat::Custom> custom =
+        Repeat::custom(event.recurrence, day, times.zone());
+    return custom ? Repeat::describe(*custom, day) : Repeat::describe(choice, day);
+}
+
 QString TuiState::fieldValue(const Event &event, Field field) const
 {
     const Times &times = *m_settings.times();
@@ -1606,7 +1618,16 @@ QString TuiState::fieldValue(const Event &event, Field field) const
                 return calendar.displayName;
         }
         return event.calendarId;
-    case Field::Repeats: return Repeat::choiceOf(event.recurrence, times.date(event.start).date());
+    // A choice by its name, and any other repeat the custom form can say in its words.
+    case Field::Repeats: {
+        const QDate day = times.date(event.start).date();
+        const QString choice = Repeat::choiceOf(event.recurrence, day);
+        if (choice != u"custom")
+            return choice;
+        const std::optional<Repeat::Custom> custom =
+            Repeat::custom(event.recurrence, day, times.zone());
+        return custom ? Repeat::describe(*custom, day) : choice;
+    }
     // As callie edit reads them, and "default" where the calendar or Callie decides.
     case Field::Reminders:
         return event.remindersKnown ? remindersText(event.reminders) : u"default"_s;

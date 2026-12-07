@@ -205,7 +205,8 @@ delete it with `x`. `n` adds an event as
 `callie add` reads it, and Tab instead of Enter opens its fields to fill in the rest, from guests
 and repeats to notes and a video call, `/` searches, `i` lists invitations, `c` shows or hides calendars, and `u`
 takes back the last change while it is held. Guests suggests people as an address is typed, and a
-`?` after an address makes that guest optional. A line being typed edits as in a shell, with the
+`?` after an address makes that guest optional. Repeats takes a choice such as `weekly`, or a repeat
+in words, as `every 2 weeks on mon wed until 2027-03-01`. A line being typed edits as in a shell, with the
 arrows, Ctrl-A, Ctrl-E, Ctrl-W and Ctrl-U, and Up and Down bring back earlier ones; a search shows
 what it finds as it is typed. `:` runs a command, such as `:week`, `:today` or
 `:add Lunch fri 12-1pm`. `gd` or `:go friday` goes to a day, a count repeats a move, as `3l` for

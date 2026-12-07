@@ -14,6 +14,9 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   copies it as JSON, as the app does.
 - In the terminal calendar's event details, `E` emails the guests and `S` saves the event as an
   .ics file, as the app's buttons do.
+- The terminal calendar's Repeats field, and `callie edit --repeat`, take a repeat in words, such
+  as "every 2 weeks on mon wed until 2027-03-01", as the app's custom repeat does. An event's details
+  in the terminal say how it repeats.
 
 ### Changed
 

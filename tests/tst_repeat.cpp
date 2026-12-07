@@ -18,6 +18,7 @@ private Q_SLOTS:
     void choicesBecomeRules();
     void rulesAreReadBack();
     void choicesInWords();
+    void parsesTypedRepeats();
 };
 
 void TestRepeat::customMovesWithItsStart()
@@ -164,6 +165,50 @@ void TestRepeat::customInWords()
     monthly.until = QDate(2027, 3, 3);
     QCOMPARE(Repeat::describe(monthly, start),
              u"Monthly on the first Wednesday, until Mar 3, 2027"_s);
+}
+
+void TestRepeat::parsesTypedRepeats()
+{
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    // A Wednesday, the first of its month.
+    const QDate start(2026, 10, 7);
+    std::optional<Repeat::Custom> c =
+        Repeat::parse(u"every 2 weeks on mon wed until 2027-03-01"_s, start);
+    QVERIFY(c);
+    QCOMPARE(c->frequency, u"weekly"_s);
+    QCOMPARE(c->interval, 2);
+    QCOMPARE(c->weekdays, (QList<int>{1, 3}));
+    QCOMPARE(c->until, QDate(2027, 3, 1));
+
+    // What describe() writes reads back as it was.
+    Repeat::Custom written;
+    written.interval = 2;
+    written.weekdays = {1, 3, 5};
+    written.count = 5;
+    QCOMPARE(Repeat::parse(Repeat::describe(written, start), start), written);
+    Repeat::Custom monthly;
+    monthly.frequency = u"monthly"_s;
+    monthly.onWeekday = true;
+    monthly.until = QDate(2027, 3, 3);
+    QCOMPARE(Repeat::parse(Repeat::describe(monthly, start), start), monthly);
+    monthly.onWeekday = false;
+    QCOMPARE(Repeat::parse(Repeat::describe(monthly, start), start), monthly);
+
+    c = Repeat::parse(u"Every 3 days, 10 times"_s, start);
+    QVERIFY(c);
+    QCOMPARE(c->frequency, u"daily"_s);
+    QCOMPARE(c->interval, 3);
+    QCOMPARE(c->count, 10);
+    QCOMPARE(Repeat::parse(u"yearly"_s, start)->frequency, u"yearly"_s);
+    QCOMPARE(Repeat::parse(u"every month"_s, start)->frequency, u"monthly"_s);
+    // On its own weekday alone is plain weekly.
+    QVERIFY(Repeat::parse(u"weekly on wednesday"_s, start)->weekdays.isEmpty());
+
+    // What the form cannot say, or words it cannot read, are not taken.
+    for (const QString &wrong :
+         {u"fortnightly"_s, u"every 0 weeks"_s, u"weekly on someday"_s, u"monthly on day 14"_s,
+          u"monthly on the second wednesday"_s, u"daily until whenever"_s, u"daily on monday"_s})
+        QVERIFY2(!Repeat::parse(wrong, start), qPrintable(wrong));
 }
 
 QTEST_GUILESS_MAIN(TestRepeat)
