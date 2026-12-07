@@ -10,6 +10,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 - The terminal calendar's Guests field suggests people from your contacts and the guests of your
   events as an address is typed, as the app does.
 - A `?` after an address in the terminal calendar's Guests field makes that guest optional.
+- With developer mode on, the terminal calendar's event details show the event's ids, and `J`
+  copies it as JSON, as the app does.
 
 ### Changed
 
