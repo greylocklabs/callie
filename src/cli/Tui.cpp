@@ -854,7 +854,10 @@ QString keysFor(const TuiState &state)
         case TuiState::Typing::NewEvent:
             return QObject::tr("Enter add and fill in the rest   Esc cancel");
         case TuiState::Typing::Search: return QObject::tr("Enter search   Esc cancel");
-        case TuiState::Typing::Field: return QObject::tr("Enter save   Esc cancel");
+        case TuiState::Typing::Field:
+            return state.field() == TuiState::Field::Guests
+                       ? QObject::tr("address? optional   Tab people   Enter save   Esc cancel")
+                       : QObject::tr("Enter save   Esc cancel");
         case TuiState::Typing::Move: return QObject::tr("Enter move   Esc cancel");
         case TuiState::Typing::Command:
             return QObject::tr("Tab complete   Up Down choose   Enter run   Esc cancel");

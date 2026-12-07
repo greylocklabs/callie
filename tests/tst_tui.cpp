@@ -127,6 +127,7 @@ private Q_SLOTS:
     void completesCalendarNames();
     void offersPlacesUnderWhere();
     void offersPeopleUnderGuests();
+    void marksGuestsOptional();
     void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
@@ -1584,6 +1585,36 @@ void TestTui::offersPeopleUnderGuests()
     QVERIFY(std::ranges::any_of(m_state->editing()->guests, [](const Guest &guest) {
         return guest.email == u"priya@example.com"_s;
     }));
+}
+
+void TestTui::marksGuestsOptional()
+{
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Guests)
+        m_state->press(u"j"_s);
+    const auto optionalOf = [this](const QString &email) {
+        for (const Guest &guest : m_state->editing()->guests) {
+            if (guest.email == email)
+                return guest.optional;
+        }
+        return false;
+    };
+    // A ? after an address makes that guest optional.
+    m_state->press(u"Enter"_s);
+    retype(u"priya@example.com?, pat@example.com"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QVERIFY(optionalOf(u"priya@example.com"_s));
+    QVERIFY(!optionalOf(u"pat@example.com"_s));
+    QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Guests),
+             u"priya@example.com?, pat@example.com"_s);
+    // Without it, the guest is needed again.
+    m_state->press(u"Enter"_s);
+    retype(u"priya@example.com, pat@example.com?"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY(!optionalOf(u"priya@example.com"_s));
+    QVERIFY(optionalOf(u"pat@example.com"_s));
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
