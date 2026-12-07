@@ -337,6 +337,9 @@ std::optional<Custom> parse(const QString &text, QDate start)
     static const QRegularExpression until(u"[,\\s]+until\\s+(.+)$"_s);
     if (const QRegularExpressionMatch m = times.match(rest); m.hasMatch()) {
         c.count = m.captured(1).toInt();
+        // None, or more than can be counted, would leave it repeating for ever.
+        if (c.count < 1)
+            return std::nullopt;
         rest = rest.left(m.capturedStart()).trimmed();
     } else if (const QRegularExpressionMatch u = until.match(rest); u.hasMatch()) {
         c.until = dateNamed(u.captured(1).trimmed());
