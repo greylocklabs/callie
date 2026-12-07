@@ -14,6 +14,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -163,6 +164,7 @@ private Q_SLOTS:
     void fillsInANewEventsForm();
     void setsRemindersAndATimeZoneInTheForm();
     void changesARepeatFromAnOccurrence();
+    void setsACustomRepeatInWords();
     void asksWhichOccurrencesAChangeIsFor();
     void callFieldIsTheEventsOwnCall();
     void selectingARowNeverMovesItsTitle();
@@ -841,6 +843,43 @@ void TestTui::asksWhichOccurrencesAChangeIsFor()
     }
     QCOMPARE(renamed, 1);
     QVERIFY(kept >= 1);
+}
+
+void TestTui::setsACustomRepeatInWords()
+{
+    const auto restore = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    QVERIFY(select(u"Standup"_s));
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Repeats)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"every 2 weeks on mon wed, 6 times"_s);
+    m_state->press(u"Enter"_s);
+    m_state->press(u"a"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    // Shown in words, which change nothing typed back unchanged.
+    const QString words = u"Every 2 weeks on Monday and Wednesday, 6 times"_s;
+    QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Repeats), words);
+    QVERIFY(std::ranges::any_of(m_state->editing()->recurrence, [](const QString &line) {
+        return line.contains(u"INTERVAL=2"_s) && line.contains(u"COUNT=6"_s);
+    }));
+    m_state->press(u"Escape"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Details);
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
+    QVERIFY2(drawn.contains(u"Repeats"_s) && drawn.contains(words), qPrintable(drawn));
+
+    // Words it cannot read are said, and change nothing.
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Repeats)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"fortnightly"_s);
+    m_state->press(u"Enter"_s);
+    m_state->press(u"a"_s);
+    QVERIFY(m_state->messageIsError());
+    QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Repeats), words);
 }
 
 void TestTui::setsRemindersAndATimeZoneInTheForm()

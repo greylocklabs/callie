@@ -340,7 +340,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>--repeat is one of %1</source>
+        <source>--repeat is one of %1, or a repeat such as &quot;every 2 weeks on mon wed until 2027-03-01&quot;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1700,6 +1700,10 @@
     </message>
     <message>
         <source>Nothing found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeats</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

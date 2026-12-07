@@ -497,6 +497,8 @@ Element detailsView(const TuiState &state, const Look &look)
     Elements rows = {
         sticker(event, event.summary, look) | bold, text(""),
         row(QObject::tr("When"), label(event.allDay ? day : day + u", "_s + when(event, look)))};
+    if (!event.recurrence.isEmpty())
+        rows.push_back(row(QObject::tr("Repeats"), label(state.repeatWords(event))));
     if (!event.location.isEmpty())
         rows.push_back(row(QObject::tr("Where"), label(event.location)));
     for (const CalendarInfo &calendar : state.calendars()) {

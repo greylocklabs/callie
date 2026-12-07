@@ -1365,7 +1365,7 @@ int main(int argc, char *argv[])
             {{u"all-day"_s}, u"With edit: make it all day."_s, {}},
             {{u"timed"_s}, u"With edit: give it times."_s, {}},
             {{u"repeat"_s},
-             u"With edit: none, daily, weekdays, weekly, monthly, monthlyWeekday or yearly."_s,
+             u"With edit: none, daily, weekdays, weekly, monthly, monthlyWeekday, yearly, or in words, as \"every 2 weeks on mon wed until 2027-03-01\"."_s,
              u"rule"_s},
             {{u"guests"_s}, u"With edit: every guest's address, comma separated."_s, u"list"_s},
             {{u"optional"_s},

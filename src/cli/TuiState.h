@@ -142,6 +142,8 @@ public:
     [[nodiscard]] bool helpCommands() const { return m_helpCommands; }
     [[nodiscard]] Field field() const { return fields().at(m_field); }
     [[nodiscard]] static QString fieldName(Field field);
+    /// How `event` repeats, in words, as "Every 2 weeks on Monday and Wednesday".
+    [[nodiscard]] QString repeatWords(const Event &event) const;
     /// `field` of `event` as it is shown, and as it is typed to change it.
     [[nodiscard]] QString fieldValue(const Event &event, Field field) const;
     /// Whether the event has a call the switch can take off: the calendar's own, or a Zoom link in

@@ -1,7 +1,11 @@
 #include "callie/Repeat.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QLocale>
+#include <QRegularExpression>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -293,6 +297,108 @@ QString describe(const Custom &c, QDate start)
     else if (c.until.isValid())
         ends = Words::tr(", until %1").arg(locale.toString(c.until, u"MMM d, yyyy"_s));
     return every + on + ends;
+}
+
+namespace {
+
+/// The weekday `word` names, in English or the user's language, in full or cut short; 0 if none.
+int weekdayNamed(const QString &word)
+{
+    for (const QLocale &locale : {QLocale::c(), QLocale()}) {
+        for (int day = 1; day <= 7; ++day) {
+            const QString name = locale.dayName(day).toLower();
+            if (word == name || (word.size() >= 2 && name.startsWith(word)))
+                return day;
+        }
+    }
+    return 0;
+}
+
+QDate dateNamed(const QString &text)
+{
+    for (const QLocale &locale : {QLocale::c(), QLocale()}) {
+        for (const QString &format : {u"yyyy-MM-dd"_s, u"MMM d, yyyy"_s, u"MMMM d, yyyy"_s,
+                                      u"MMM d yyyy"_s, u"MMMM d yyyy"_s}) {
+            if (const QDate date = locale.toDate(text, format); date.isValid())
+                return date;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+std::optional<Custom> parse(const QString &text, QDate start)
+{
+    QString rest = text.trimmed().toLower();
+    Custom c;
+    // How it ends comes last, after a comma or not.
+    static const QRegularExpression times(u"[,\\s]+(?:for\\s+)?(\\d+)\\s+times?$"_s);
+    static const QRegularExpression until(u"[,\\s]+until\\s+(.+)$"_s);
+    if (const QRegularExpressionMatch m = times.match(rest); m.hasMatch()) {
+        c.count = m.captured(1).toInt();
+        rest = rest.left(m.capturedStart()).trimmed();
+    } else if (const QRegularExpressionMatch u = until.match(rest); u.hasMatch()) {
+        c.until = dateNamed(u.captured(1).trimmed());
+        if (!c.until.isValid())
+            return std::nullopt;
+        rest = rest.left(u.capturedStart()).trimmed();
+    }
+    // Then how often: daily, weekly, monthly, yearly, or every so many of them.
+    static const QRegularExpression often(
+        u"^(?:(daily|weekly|monthly|yearly)|every\\s+(?:(\\d+)\\s+)?(day|week|month|year)s?)\\b"_s);
+    const QRegularExpressionMatch m = often.match(rest);
+    if (!m.hasMatch())
+        return std::nullopt;
+    static const QHash<QString, QString> kinds = {{u"day"_s, u"daily"_s},
+                                                  {u"week"_s, u"weekly"_s},
+                                                  {u"month"_s, u"monthly"_s},
+                                                  {u"year"_s, u"yearly"_s}};
+    c.frequency = !m.captured(1).isEmpty() ? m.captured(1) : kinds.value(m.captured(3));
+    c.interval = m.captured(2).isEmpty() ? 1 : m.captured(2).toInt();
+    if (c.interval < 1)
+        return std::nullopt;
+    rest = rest.mid(m.capturedEnd()).trimmed();
+    if (rest.isEmpty())
+        return c;
+    if (!rest.startsWith(u"on "_s))
+        return std::nullopt;
+    rest = rest.mid(3).trimmed();
+    if (c.frequency == u"weekly") {
+        for (const QString &word : rest.split(
+                 QRegularExpression(u"[,\\s]+(?:and\\s+)?|\\s+and\\s+"_s), Qt::SkipEmptyParts)) {
+            const int day = weekdayNamed(word);
+            if (day == 0)
+                return std::nullopt;
+            if (!c.weekdays.contains(day))
+                c.weekdays.append(day);
+        }
+        std::ranges::sort(c.weekdays);
+        // On its own day alone says no more than weekly.
+        if (c.weekdays == QList<int>{start.dayOfWeek()})
+            c.weekdays.clear();
+        return c;
+    }
+    if (c.frequency == u"monthly") {
+        // Only on the start's own day of the month, or its place among its weekdays, as the
+        // form can say.
+        static const QRegularExpression day(u"^day\\s+(\\d+)$"_s);
+        if (const QRegularExpressionMatch d = day.match(rest); d.hasMatch())
+            return d.captured(1).toInt() == start.day() ? std::optional(c) : std::nullopt;
+        static const QRegularExpression which(
+            u"^the\\s+(first|second|third|fourth|last)\\s+(\\S+)$"_s);
+        static const QStringList kOrdinals = {u"first"_s, u"second"_s, u"third"_s, u"fourth"_s};
+        if (const QRegularExpressionMatch w = which.match(rest); w.hasMatch()) {
+            const int week = weekOfMonth(start);
+            const bool sameWeek =
+                w.captured(1) == u"last" ? week < 0 : kOrdinals.indexOf(w.captured(1)) + 1 == week;
+            if (!sameWeek || weekdayNamed(w.captured(2)) != start.dayOfWeek())
+                return std::nullopt;
+            c.onWeekday = true;
+            return c;
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace callie::Repeat

@@ -64,6 +64,10 @@ struct Custom
 [[nodiscard]] Custom shifted(Custom custom, int days);
 /// `custom` in words, such as "Every 2 weeks on Monday and Wednesday, 5 times".
 [[nodiscard]] QString describe(const Custom &custom, QDate start);
+/// A custom repeat typed in words, from `start`: what describe() writes, or shorter, such as
+/// "every 2 weeks on mon wed until 2027-03-01" or "monthly on the second tuesday, 6 times".
+/// Empty when a word cannot be read.
+[[nodiscard]] std::optional<Custom> parse(const QString &text, QDate start);
 
 } // namespace Repeat
 

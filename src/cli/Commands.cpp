@@ -581,15 +581,24 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
     }
 
     if (options.repeat) {
-        if (!Repeat::choices().contains(*options.repeat))
-            return mistake(tr("--repeat is one of %1").arg(Repeat::choices().join(u", "_s)));
+        const QDate day = (edit.start ? *edit.start : event.start).toTimeZone(m_zone).date();
+        // A choice, or a repeat in words as the app's custom form says it.
+        const std::optional<Repeat::Custom> custom = Repeat::choices().contains(*options.repeat)
+                                                         ? std::nullopt
+                                                         : Repeat::parse(*options.repeat, day);
+        if (!Repeat::choices().contains(*options.repeat) && !custom)
+            return mistake(tr("--repeat is one of %1, or a repeat such as \"every 2 weeks on mon "
+                              "wed until 2027-03-01\"")
+                               .arg(Repeat::choices().join(u", "_s)));
         if (event.detached)
             return mistake(
                 tr("%1 was changed apart from its series, so it cannot repeat").arg(event.summary));
         if (!event.seriesId.isEmpty() && *scope == EditScope::ThisEvent)
             return mistake(tr("a repeat is for the whole series; add --scope all or following"));
-        const QDate day = (edit.start ? *edit.start : event.start).toTimeZone(m_zone).date();
-        edit.recurrence = Repeat::rule(*options.repeat, day);
+        const QTimeZone zone = event.zone.isEmpty() ? m_zone : Times::zoneNamed(event.zone);
+        edit.recurrence = custom ? Repeat::rule(*custom, day, edit.allDay.value_or(event.allDay),
+                                                zone.isValid() ? zone : m_zone)
+                                 : Repeat::rule(*options.repeat, day);
     }
 
     QString calendarId;
