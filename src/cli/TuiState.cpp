@@ -82,8 +82,8 @@ TuiState::TuiState(CalendarSource &source, Settings &settings, Now now, QObject 
     m_places.setSource(m_source);
     // A reply can shorten the list under the one chosen, which then goes.
     connect(&m_places, &PlaceSearch::resultsChanged, this, [this] {
-        if (m_placeSelected >= m_places.results().size())
-            m_placeSelected = -1;
+        if (m_offerSelected >= offers().size())
+            m_offerSelected = -1;
         Q_EMIT changed();
     });
     connect(&m_settings, &Settings::placesChanged, this, [this] { setPlaceServer(m_placeServer); });
@@ -627,30 +627,30 @@ bool TuiState::pressTyping(const QString &key)
             --at;
         return at;
     };
-    // Under Where, places are offered as vim offers words: Tab or Ctrl+N goes down them, Shift+Tab
-    // or Ctrl+P up, Enter or Ctrl+Y takes the one chosen, and Esc puts them away.
-    if (const qsizetype offered = places().size(); offered > 0) {
+    // Under Where and Guests, places and people are offered as vim offers words: Tab or Ctrl+N goes
+    // down them, Shift+Tab or Ctrl+P up, Enter or Ctrl+Y takes the one chosen, and Esc puts them
+    // away.
+    if (const QVariantList offered = offers(); !offered.isEmpty()) {
+        const int count = int(offered.size());
         const bool down = key == u"Tab" || key == u"Ctrl+N";
         if (down || key == u"Shift+Tab" || key == u"Ctrl+P") {
-            m_placeSelected = down ? (m_placeSelected + 1) % int(offered)
-                                   : (m_placeSelected <= 0 ? int(offered) : m_placeSelected) - 1;
+            m_offerSelected = down ? (m_offerSelected + 1) % count
+                                   : (m_offerSelected <= 0 ? count : m_offerSelected) - 1;
             Q_EMIT changed();
             return true;
         }
-        if ((key == u"Enter" || key == u"Ctrl+Y") && m_placeSelected >= 0 &&
-            m_placeSelected < offered) {
-            m_input = places().at(m_placeSelected).toMap().value(u"label"_s).toString();
+        if ((key == u"Enter" || key == u"Ctrl+Y") && m_offerSelected >= 0 &&
+            m_offerSelected < count) {
+            const QString value = offered.at(m_offerSelected).toMap().value(u"value"_s).toString();
+            // A guest takes the place of the address being typed, ready for the next.
+            m_input = field() == Field::Guests ? guestsBefore(m_input) + value + u", "_s : value;
             m_cursor = int(m_input.size());
-            m_placeSelected = -1;
-            m_placesClosed = true;
-            m_places.clear();
+            closeOffers();
             Q_EMIT changed();
             return true;
         }
         if (key == u"Escape") {
-            m_placeSelected = -1;
-            m_placesClosed = true;
-            m_places.clear();
+            closeOffers();
             Q_EMIT changed();
             return true;
         }
@@ -797,9 +797,16 @@ bool TuiState::pressTyping(const QString &key)
     // A changed place is looked for again: the user's own at once, OpenStreetMap's after a pause.
     if (m_mode == Mode::Typing && m_typing == Typing::Field && field() == Field::Where &&
         m_input != typed) {
-        m_placesClosed = false;
-        m_placeSelected = -1;
+        m_offersClosed = false;
+        m_offerSelected = -1;
         m_places.search(m_input);
+    }
+    // People are looked for as each letter of an address is typed; they are all here.
+    if (m_mode == Mode::Typing && m_typing == Typing::Field && field() == Field::Guests &&
+        m_input != typed) {
+        m_offersClosed = false;
+        m_offerSelected = -1;
+        suggestPeople();
     }
     Q_EMIT changed();
     return true;
@@ -814,8 +821,9 @@ void TuiState::startTyping(Typing typing, const QString &text)
     m_historyAt = -1;
     m_completing.reset();
     m_places.clear();
-    m_placeSelected = -1;
-    m_placesClosed = false;
+    m_people.clear();
+    m_offerSelected = -1;
+    m_offersClosed = false;
     m_commandSelected = -1;
     m_commandMenuClosed = false;
     if (typing == Typing::Search) {
@@ -861,11 +869,66 @@ void TuiState::setPlaceServer(const QUrl &server)
     m_places.setServer(m_settings.searchPlacesOnline() ? server : QUrl());
 }
 
-QVariantList TuiState::places() const
+void TuiState::setContacts(ContactBook *book)
 {
-    const bool where = m_mode == Mode::Typing && m_typing == Typing::Field &&
-                       field() == Field::Where && !m_placesClosed;
-    return where ? m_places.results() : QVariantList();
+    m_contacts = book;
+}
+
+QVariantList TuiState::offers() const
+{
+    if (m_mode != Mode::Typing || m_typing != Typing::Field || m_offersClosed)
+        return {};
+    if (field() == Field::Guests)
+        return m_people;
+    if (field() != Field::Where)
+        return {};
+    QVariantList places = m_places.results();
+    for (QVariant &place : places) {
+        QVariantMap map = place.toMap();
+        map.insert(u"value"_s, map.value(u"label"_s));
+        place = map;
+    }
+    return places;
+}
+
+QString TuiState::guestsBefore(const QString &line)
+{
+    const qsizetype comma = line.lastIndexOf(u',');
+    return comma < 0 ? QString() : line.left(comma + 1) + u' ';
+}
+
+void TuiState::suggestPeople()
+{
+    m_people.clear();
+    const QString typing = m_input.mid(guestsBefore(m_input).size()).trimmed();
+    if (!m_contacts || typing.isEmpty())
+        return;
+    // Those already on the list, and the user, are not offered again.
+    QStringList listed = guestsBefore(m_input).split(u',', Qt::SkipEmptyParts);
+    for (QString &guest : listed)
+        guest = guest.trimmed();
+    if (const std::optional<Event> event = editing()) {
+        for (const Guest &guest : event->guests) {
+            if (guest.self)
+                listed.append(guest.email);
+        }
+    }
+    for (const QVariant &person : m_contacts->suggest(typing, listed)) {
+        const QVariantMap p = person.toMap();
+        const QString email = p.value(u"email"_s).toString();
+        const QString name = p.value(u"name"_s).toString();
+        m_people.append(QVariantMap{{u"label"_s, name.isEmpty() ? email : name + u"  "_s + email},
+                                    {u"value"_s, email},
+                                    {u"past"_s, true}});
+    }
+}
+
+void TuiState::closeOffers()
+{
+    m_offerSelected = -1;
+    m_offersClosed = true;
+    m_places.clear();
+    m_people.clear();
 }
 
 EventDraft TuiState::quickAddDraft() const

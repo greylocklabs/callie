@@ -606,19 +606,19 @@ Element calendarsWindow(const TuiState &state, const Look &look)
                     look);
 }
 
-/// Places to take while Where is typed, just above the line being typed and under its text, as
-/// vim's menu of words sits by the cursor.
-Element placesMenu(const TuiState &state, const Look &look)
+/// Places to take while Where is typed, or people while Guests is, just above the line being typed
+/// and under its text, as vim's menu of words sits by the cursor.
+Element offersMenu(const TuiState &state, const Look &look)
 {
     using namespace ftxui;
-    const QVariantList places = state.places();
+    const QVariantList places = state.offers();
     Elements menu;
     for (int p = 0; p < places.size(); ++p) {
         const QVariantMap place = places.at(p).toMap();
         Element item = label(u' ' + place.value(u"label"_s).toString() + u' ');
         if (!place.value(u"past"_s).toBool())
             item = hbox({item, label(QObject::tr("map ")) | color(rgb(look.c.textFaint))});
-        menu.push_back(p == state.placeSelected() ? item | bold | color(rgb(look.c.background)) |
+        menu.push_back(p == state.offerSelected() ? item | bold | color(rgb(look.c.background)) |
                                                         bgcolor(rgb(look.c.accent))
                                                   : item | bgcolor(rgb(look.c.surface)));
     }
@@ -1022,7 +1022,7 @@ Element render(const TuiState &state, const Look &look)
                       headed ? body | flex : body | yframe | flex};
     // The menus sit right above the line typed, with the keys above them.
     parts.push_back(keysLine(state, look));
-    if (Element menu = placesMenu(state, look))
+    if (Element menu = offersMenu(state, look))
         parts.push_back(menu);
     if (Element menu = commandMenu(state, look))
         parts.push_back(menu);

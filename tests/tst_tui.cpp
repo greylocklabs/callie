@@ -2,6 +2,7 @@
 #include "TuiState.h"
 #include "greylock/cli/Palette.h"
 
+#include "callie/ContactBook.h"
 #include "callie/QueuedSource.h"
 #include "callie/QuickAdd.h"
 #include "callie/SampleSource.h"
@@ -125,6 +126,7 @@ private Q_SLOTS:
     void searchesAsItIsTyped();
     void completesCalendarNames();
     void offersPlacesUnderWhere();
+    void offersPeopleUnderGuests();
     void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
@@ -1508,20 +1510,20 @@ void TestTui::offersPlacesUnderWhere()
     m_state->press(u"Enter"_s);
     retype(u"Cli"_s);
     // The user's own places, as the app offers them; no server is asked in tests.
-    QTRY_VERIFY(!m_state->places().isEmpty());
-    QCOMPARE(m_state->places().first().toMap().value(u"label"_s).toString(), u"Clinic"_s);
-    QCOMPARE(m_state->placeSelected(), -1);
+    QTRY_VERIFY(!m_state->offers().isEmpty());
+    QCOMPARE(m_state->offers().first().toMap().value(u"label"_s).toString(), u"Clinic"_s);
+    QCOMPARE(m_state->offerSelected(), -1);
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
     QVERIFY2(drawn.contains(u" Clinic "_s), qPrintable(drawn));
     // Tab or Ctrl+N goes down them and Shift+Tab or Ctrl+P back; Enter takes the one chosen.
     m_state->press(u"Tab"_s);
-    QCOMPARE(m_state->placeSelected(), 0);
+    QCOMPARE(m_state->offerSelected(), 0);
     m_state->press(u"Ctrl+P"_s);
     m_state->press(u"Ctrl+N"_s);
-    QCOMPARE(m_state->placeSelected(), 0);
+    QCOMPARE(m_state->offerSelected(), 0);
     m_state->press(u"Enter"_s);
     QCOMPARE(m_state->input(), u"Clinic"_s);
-    QVERIFY(m_state->places().isEmpty());
+    QVERIFY(m_state->offers().isEmpty());
     QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
     m_state->press(u"Enter"_s);
     m_state->press(u"t"_s);
@@ -1529,12 +1531,52 @@ void TestTui::offersPlacesUnderWhere()
     // Esc puts the menu away first, then leaves the field.
     m_state->press(u"Enter"_s);
     retype(u"Cli"_s);
-    QTRY_VERIFY(!m_state->places().isEmpty());
+    QTRY_VERIFY(!m_state->offers().isEmpty());
     m_state->press(u"Escape"_s);
-    QVERIFY(m_state->places().isEmpty());
+    QVERIFY(m_state->offers().isEmpty());
     QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
     m_state->press(u"Escape"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+}
+
+void TestTui::offersPeopleUnderGuests()
+{
+    ContactBook book({});
+    book.setContacts(u"me@example.com"_s, {{u"Priya Shah"_s, u"priya@example.com"_s},
+                                           {u"Pat Lee"_s, u"pat@example.com"_s}});
+    m_state->setContacts(&book);
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    while (m_state->field() != TuiState::Field::Guests)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"pri"_s);
+    QCOMPARE(m_state->offers().size(), 1);
+    QCOMPARE(m_state->offers().first().toMap().value(u"value"_s).toString(),
+             u"priya@example.com"_s);
+    const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
+    QVERIFY2(drawn.contains(u"Priya Shah  priya@example.com"_s), qPrintable(drawn));
+
+    // Taken, it stands for what was typed, ready for the next address.
+    m_state->press(u"Tab"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->input(), u"priya@example.com, "_s);
+    QVERIFY(m_state->offers().isEmpty());
+    // Only the address after the last comma is looked for, leaving out those listed.
+    for (const QChar c : u"p"_s)
+        m_state->press(QString(c));
+    QCOMPARE(m_state->offers().size(), 1);
+    QCOMPARE(m_state->offers().first().toMap().value(u"value"_s).toString(), u"pat@example.com"_s);
+    m_state->press(u"Escape"_s);
+    QVERIFY(m_state->offers().isEmpty());
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    m_state->press(u"Backspace"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QVERIFY(std::ranges::any_of(m_state->editing()->guests, [](const Guest &guest) {
+        return guest.email == u"priya@example.com"_s;
+    }));
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
