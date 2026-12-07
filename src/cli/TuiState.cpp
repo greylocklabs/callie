@@ -643,7 +643,14 @@ bool TuiState::pressTyping(const QString &key)
             m_offerSelected < count) {
             const QString value = offered.at(m_offerSelected).toMap().value(u"value"_s).toString();
             // A guest takes the place of the address being typed, ready for the next.
-            m_input = field() == Field::Guests ? guestsBefore(m_input) + value + u", "_s : value;
+            if (field() == Field::Guests) {
+                QString before = guestsBefore(m_input);
+                if (before.endsWith(u','))
+                    before += u' ';
+                m_input = before + value + u", "_s;
+            } else {
+                m_input = value;
+            }
             m_cursor = int(m_input.size());
             closeOffers();
             Q_EMIT changed();
@@ -893,20 +900,22 @@ QVariantList TuiState::offers() const
 
 QString TuiState::guestsBefore(const QString &line)
 {
-    const qsizetype comma = line.lastIndexOf(u',');
-    return comma < 0 ? QString() : line.left(comma + 1) + u' ';
+    // Addresses are split at commas and spaces, as the field is saved.
+    qsizetype end = line.size();
+    while (end > 0 && line.at(end - 1) != u',' && !line.at(end - 1).isSpace())
+        --end;
+    return line.left(end);
 }
 
 void TuiState::suggestPeople()
 {
     m_people.clear();
-    const QString typing = m_input.mid(guestsBefore(m_input).size()).trimmed();
+    const QString typing = m_input.mid(guestsBefore(m_input).size());
     if (!m_contacts || typing.isEmpty())
         return;
     // Those already on the list, and the user, are not offered again.
-    QStringList listed = guestsBefore(m_input).split(u',', Qt::SkipEmptyParts);
-    for (QString &guest : listed)
-        guest = guest.trimmed();
+    QStringList listed =
+        guestsBefore(m_input).split(QRegularExpression(u"[,\\s]+"_s), Qt::SkipEmptyParts);
     if (const std::optional<Event> event = editing()) {
         for (const Guest &guest : event->guests) {
             if (guest.self)

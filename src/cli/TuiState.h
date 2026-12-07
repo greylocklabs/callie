@@ -226,7 +226,7 @@ private:
     void confirm(const Event &event, const QString &answer);
     /// Lists the fields of `event` to change, if it can be changed here.
     bool startEditing(const Event &event);
-    /// The guests typed before the last comma, with it and a space, or nothing.
+    /// The guests typed before the address being typed, up to its comma or space, or nothing.
     [[nodiscard]] static QString guestsBefore(const QString &line);
     /// Looks for people matching the address being typed in Guests.
     void suggestPeople();

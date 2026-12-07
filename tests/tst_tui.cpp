@@ -1571,6 +1571,13 @@ void TestTui::offersPeopleUnderGuests()
     QVERIFY(m_state->offers().isEmpty());
     QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
     m_state->press(u"Backspace"_s);
+    // A comma with no space after it, as the field also reads.
+    retype(u"priya@example.com,pa"_s);
+    QCOMPARE(m_state->offers().size(), 1);
+    m_state->press(u"Tab"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->input(), u"priya@example.com, pat@example.com, "_s);
+    retype(u"priya@example.com, "_s);
     m_state->press(u"Enter"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
     QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
