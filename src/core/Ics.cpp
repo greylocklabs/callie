@@ -11,6 +11,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <cmath>
@@ -661,6 +662,15 @@ bool editSeries(Group &group, const Event &occurrence, const EventEdit &edit, QS
 }
 
 } // namespace
+
+QString fileNameFor(const QString &name)
+{
+    QString base = name.toLower();
+    base.replace(QRegularExpression(u"[^\\w]+"_s, QRegularExpression::UseUnicodePropertiesOption),
+                 u"-"_s);
+    base.remove(QRegularExpression(u"^-+|-+$"_s));
+    return (base.isEmpty() ? u"calendar"_s : base) + u".ics"_s;
+}
 
 Group parse(QByteArrayView text, QString *error)
 {

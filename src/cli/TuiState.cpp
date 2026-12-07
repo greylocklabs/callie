@@ -2,6 +2,7 @@
 
 #include "Commands.h"
 
+#include "callie/Ics.h"
 #include "callie/KeyActions.h"
 #include "callie/Links.h"
 #include "callie/Places.h"
@@ -14,10 +15,13 @@
 #include "callie/Zoom.h"
 #include "greylock/ReleaseNotes.h"
 
+#include <QDir>
 #include <QHash>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSet>
+#include <QStandardPaths>
 #include <QTextDocumentFragment>
 #include <QTextStream>
 #include <QTimeZone>
@@ -601,6 +605,25 @@ bool TuiState::pressDetails(const QString &key)
         say(tr("Copied %1.").arg(link.toString()));
         return true;
     }
+    if (id == u"emailGuests") {
+        const QUrl mail = mailGuestsLink(event->attendees, event->summary);
+        if (mail.isEmpty()) {
+            say(tr("%1 has no other guests.").arg(event->summary), true);
+            return true;
+        }
+        Q_EMIT openRequested(mail);
+        return true;
+    }
+    if (id == u"saveIcs") {
+        // In Documents, named for the event, as the app suggests; ~ is the home folder.
+        QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + u'/' +
+                       ics::fileNameFor(event->summary);
+        if (const QString home = QDir::homePath(); path.startsWith(home + u'/'))
+            path = u'~' + path.mid(home.size());
+        startTyping(Typing::Save, path);
+        Q_EMIT changed();
+        return true;
+    }
     if (id == u"copyJson") {
         if (!m_settings.developerMode()) {
             say(tr("Turn on developer mode to copy events as JSON."), true);
@@ -723,8 +746,10 @@ bool TuiState::pressTyping(const QString &key)
     if (key == u"Escape" || key == u"Enter")
         m_places.clear();
     if (key == u"Escape") {
-        // A field given up on goes back to the fields.
-        m_mode = m_typing == Typing::Field ? Mode::Editing : Mode::Browse;
+        // A field given up on goes back to the fields, and a save to the details.
+        m_mode = m_typing == Typing::Field  ? Mode::Editing
+                 : m_typing == Typing::Save ? Mode::Details
+                                            : Mode::Browse;
     } else if (key == u"Enter") {
         const QString line = m_input.trimmed();
         if (!line.isEmpty() && (history.isEmpty() || history.last() != line))
@@ -1221,6 +1246,11 @@ void TuiState::submit()
         goTo(text);
         return;
     }
+    if (m_typing == Typing::Save) {
+        m_mode = Mode::Details;
+        saveEvent(text);
+        return;
+    }
     if (m_typing == Typing::Move) {
         const std::optional<Event> event = current();
         if (!event) {
@@ -1631,6 +1661,30 @@ void TuiState::addAndOpen(const QString &text)
         }
     }
     selectFirstOf(m_day);
+}
+
+void TuiState::saveEvent(const QString &path)
+{
+    const std::optional<Event> event = current();
+    if (!event || !m_source) {
+        Q_EMIT changed();
+        return;
+    }
+    QString file = path;
+    if (file == u"~" || file.startsWith(u"~/"))
+        file = QDir::homePath() + file.mid(1);
+    QString error;
+    const QByteArray data = m_source->exportEvents(event->calendarId, event->uid, &error);
+    if (data.isEmpty()) {
+        say(error.isEmpty() ? tr("There is nothing to save.") : error, true);
+        return;
+    }
+    QSaveFile out(file);
+    if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
+        say(tr("Callie could not save %1: %2").arg(file, out.errorString()), true);
+        return;
+    }
+    say(tr("Saved %1 to %2.").arg(event->summary, path));
 }
 
 void TuiState::changeAsking(const Event &event, const EditOptions &options, bool seriesOnly)

@@ -3,11 +3,10 @@
 #include "EventModelForeign.h"
 #include "callie/Settings.h"
 
+#include "callie/Links.h"
 #include "callie/Places.h"
 #include "callie/Repeat.h"
 #include "callie/Times.h"
-
-#include <QUrlQuery>
 
 using namespace Qt::StringLiterals;
 
@@ -531,17 +530,8 @@ void EventActions::duplicate(const QVariantMap &event, const QDateTime &at,
 
 QUrl EventActions::mailGuests(const QVariantMap &event)
 {
-    const QStringList guests = event.value(u"attendees"_s).toStringList();
-    if (guests.isEmpty())
-        return {};
-    QUrl url;
-    url.setScheme(u"mailto"_s);
-    url.setPath(guests.join(u','));
-    QUrlQuery query;
-    query.addQueryItem(u"subject"_s, QString::fromUtf8(QUrl::toPercentEncoding(
-                                         event.value(u"summary"_s).toString())));
-    url.setQuery(query.query(QUrl::FullyEncoded), QUrl::StrictMode);
-    return url;
+    return mailGuestsLink(event.value(u"attendees"_s).toStringList(),
+                          event.value(u"summary"_s).toString());
 }
 
 void EventActions::clearError()

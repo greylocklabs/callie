@@ -873,6 +873,7 @@ QString keysFor(const TuiState &state)
         case TuiState::Typing::Command:
             return QObject::tr("Tab complete   Up Down choose   Enter run   Esc cancel");
         case TuiState::Typing::Date: return QObject::tr("Enter go   Esc cancel");
+        case TuiState::Typing::Save: return QObject::tr("Enter save   Esc cancel");
         }
         break;
     case TuiState::Mode::Found: return QObject::tr("Enter go to it   Esc back");
@@ -923,6 +924,7 @@ Element footer(const TuiState &state, const Look &look)
         case TuiState::Typing::Move: prompt = QObject::tr("Move to: "); break;
         case TuiState::Typing::Command: prompt = u":"_s; break;
         case TuiState::Typing::Date: prompt = QObject::tr("Go to: "); break;
+        case TuiState::Typing::Save: prompt = QObject::tr("Save as: "); break;
         }
         // The cursor on the character it is before, or after the line's end.
         const QString line = state.input();
@@ -1016,7 +1018,8 @@ Element render(const TuiState &state, const Look &look)
         (state.mode() == TuiState::Mode::Typing && state.typing() == TuiState::Typing::Field) ||
         (confirming && state.askingChange() && state.confirmingFrom() == TuiState::Mode::Editing);
     const bool details =
-        state.mode() == TuiState::Mode::Details || (confirming && !state.askingChange());
+        state.mode() == TuiState::Mode::Details || (confirming && !state.askingChange()) ||
+        (state.mode() == TuiState::Mode::Typing && state.typing() == TuiState::Typing::Save);
     const bool found = state.mode() == TuiState::Mode::Found ||
                        (state.mode() == TuiState::Mode::Typing &&
                         state.typing() == TuiState::Typing::Search && !state.input().isEmpty());

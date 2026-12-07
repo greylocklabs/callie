@@ -37,8 +37,9 @@ public:
     /// or a question before deleting or answering.
     enum class Mode { Browse, Details, Typing, Found, Calendars, Editing, Confirming };
     /// What a line being typed is for: a new event, a search, a field of the
-    /// event being changed, where to move it, or a command.
-    enum class Typing { NewEvent, Search, Field, Move, Command, Date };
+    /// event being changed, where to move it, a command, a date to go to, or where to save the
+    /// event as .ics.
+    enum class Typing { NewEvent, Search, Field, Move, Command, Date, Save };
     /// The fields of an event that can be changed, in the order they are listed.
     enum class Field {
         Title,
@@ -232,6 +233,8 @@ private:
     void suggestPeople();
     /// Puts the menu of places or people away until the line changes.
     void closeOffers();
+    /// Saves the open event as an .ics file at `path`, as the app's Save as .ics does.
+    void saveEvent(const QString &path);
     /// Changes the event being edited, or `event`, as `options` says.
     void change(const QString &id, const EditOptions &options, const QString &scope = {});
     /// Changes `event`, first asking which occurrences when it repeats; with `seriesOnly`, the
