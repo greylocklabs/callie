@@ -5,6 +5,11 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 ## Unreleased
 
+### Changed
+
+- The terminal calendar shows its keys on a line of their own above the status line, so messages
+  and errors are no longer cut short.
+
 ### Fixed
 
 - Changing a repeating event in the terminal calendar asks whether to change this event, this and
