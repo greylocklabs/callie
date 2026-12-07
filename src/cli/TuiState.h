@@ -2,6 +2,7 @@
 
 #include "Commands.h"
 #include "callie/CalendarSource.h"
+#include "callie/ContactBook.h"
 #include "callie/PlaceSearch.h"
 #include "callie/QuickAdd.h"
 
@@ -114,9 +115,12 @@ public:
     [[nodiscard]] QString newEventCalendar() const;
     /// The OpenStreetMap server Where asks for places, while Settings allows it; none in tests.
     void setPlaceServer(const QUrl &server);
-    /// Places offered under Where while it is typed, as {label, past}, and the one chosen, or -1.
-    [[nodiscard]] QVariantList places() const;
-    [[nodiscard]] int placeSelected() const { return m_placeSelected; }
+    /// Who Guests suggests, as `callie contacts` finds them; none without a book.
+    void setContacts(ContactBook *book);
+    /// What the menu under the line offers, as {label, value, past}, and the one chosen, or -1:
+    /// places under Where, people under Guests for the address being typed.
+    [[nodiscard]] QVariantList offers() const;
+    [[nodiscard]] int offerSelected() const { return m_offerSelected; }
     /// The commands `:` takes, in the order Tab offers them.
     [[nodiscard]] static QStringList commandNames();
     /// A command `:` takes: its name, what follows it if anything, and what it does.
@@ -222,6 +226,12 @@ private:
     void confirm(const Event &event, const QString &answer);
     /// Lists the fields of `event` to change, if it can be changed here.
     bool startEditing(const Event &event);
+    /// The guests typed before the last comma, with it and a space, or nothing.
+    [[nodiscard]] static QString guestsBefore(const QString &line);
+    /// Looks for people matching the address being typed in Guests.
+    void suggestPeople();
+    /// Puts the menu of places or people away until the line changes.
+    void closeOffers();
     /// Changes the event being edited, or `event`, as `options` says.
     void change(const QString &id, const EditOptions &options, const QString &scope = {});
     /// Changes `event`, first asking which occurrences when it repeats; with `seriesOnly`, the
@@ -260,9 +270,12 @@ private:
     bool m_editSettings = false;
     PlaceSearch m_places;
     QUrl m_placeServer;
-    int m_placeSelected = -1;
-    /// The menu of places was put away with Esc, until the line changes.
-    bool m_placesClosed = false;
+    QPointer<ContactBook> m_contacts;
+    /// The people suggested for the address being typed in Guests.
+    QVariantList m_people;
+    int m_offerSelected = -1;
+    /// The menu was put away with Esc, or by taking what it offered, until the line changes.
+    bool m_offersClosed = false;
     QString m_pending;
     Mode m_mode = Mode::Browse;
     Typing m_typing = Typing::NewEvent;

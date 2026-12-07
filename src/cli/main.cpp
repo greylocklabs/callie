@@ -1137,6 +1137,12 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         QueuedSource queued(*backend->source, QString());
         queued.setNow(now);
         cli::TuiState state(queued, settings, now);
+        // Guests are suggested from the contacts the app keeps, and the guests of events here.
+        ContactBook contacts(sample ? QString() : ContactBook::defaultPath());
+        contacts.setShown(
+            [&settings](const CalendarInfo &calendar) { return settings.isShown(calendar); });
+        contacts.setSource(&queued);
+        state.setContacts(&contacts);
         // Sample data sends nothing to OpenStreetMap.
         if (!sample)
             state.setPlaceServer(PlaceSearch::publicServer());
