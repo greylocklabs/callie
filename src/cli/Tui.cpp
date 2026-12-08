@@ -16,6 +16,9 @@
 
 #include <cstdio>
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/loop.hpp>
 #include <ftxui/component/screen_interactive.hpp>
@@ -1136,8 +1139,30 @@ QString renderTui(const TuiState &state, const Settings &settings, const Palette
     return QString::fromStdString(screen.ToString()).remove(codes).remove(u'\r');
 }
 
+QuietStderr::QuietStderr()
+{
+    std::fflush(stderr);
+    const int nowhere = ::open("/dev/null", O_WRONLY | O_CLOEXEC);
+    if (nowhere < 0)
+        return;
+    m_saved = ::fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 0);
+    if (m_saved >= 0)
+        ::dup2(nowhere, STDERR_FILENO);
+    ::close(nowhere);
+}
+
+QuietStderr::~QuietStderr()
+{
+    if (m_saved < 0)
+        return;
+    std::fflush(stderr);
+    ::dup2(m_saved, STDERR_FILENO);
+    ::close(m_saved);
+}
+
 int runTui(TuiState &state, const Settings &settings, const Palette &palette)
 {
+    const QuietStderr quiet;
     auto screen = ftxui::ScreenInteractive::Fullscreen();
     auto view = ftxui::Renderer([&] {
         const ftxui::Dimensions size = ftxui::Terminal::Size();

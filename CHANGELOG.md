@@ -27,6 +27,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - Changing a repeating event in the terminal calendar asks whether to change this event, this and
   the following ones, or all of them, as the app does, rather than changing only the one chosen.
+- Log lines and warnings no longer draw over the terminal calendar while it is open; they still go
+  to the log file, which `callie logs -f` follows.
 
 ## 0.7.12 - 2026-12-03
 
