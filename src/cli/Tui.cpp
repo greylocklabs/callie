@@ -657,7 +657,7 @@ Element commandMenu(const TuiState &state, const Look &look)
     for (const TuiState::Command &command : commands)
         widest = std::max(widest, (command.name + u' ' + command.argument).trimmed().size());
     // As many as fit over the page, around the one chosen.
-    const int shown = std::min(int(commands.size()), std::max(3, look.height - 7));
+    const int shown = std::min(int(commands.size()), std::max(3, look.height - 8));
     const int chosen = state.commandSelected();
     const int first = std::clamp(chosen - shown + 1, 0, int(commands.size()) - shown);
     Elements rows;
@@ -1042,8 +1042,9 @@ Element render(const TuiState &state, const Look &look)
                          state.view() == TuiState::View::Month);
     Elements parts = {header(state, look), separatorLight() | color(rgb(look.c.hairline)),
                       headed ? body | flex : body | yframe | flex};
-    // The menus sit right above the line typed, with the keys above them.
+    // The keys, ruled off from the line typed, with the menus right above that line.
     parts.push_back(keysLine(state, look));
+    parts.push_back(separatorLight() | color(rgb(look.c.hairline)));
     if (Element menu = offersMenu(state, look))
         parts.push_back(menu);
     if (Element menu = commandMenu(state, look))
@@ -1166,8 +1167,8 @@ int runTui(TuiState &state, const Settings &settings, const Palette &palette)
     auto screen = ftxui::ScreenInteractive::Fullscreen();
     auto view = ftxui::Renderer([&] {
         const ftxui::Dimensions size = ftxui::Terminal::Size();
-        // Less the header, its rule, the keys and the status line.
-        state.setVisibleRows(size.dimy - 4);
+        // Less the header, its rule, the keys, their rule and the status line.
+        state.setVisibleRows(size.dimy - 5);
         state.setWhatsNewLastTop(whatsNewLastTop(state, size.dimx, size.dimy));
         return render(state, Look{palette, settings, size.dimx, size.dimy});
     });
