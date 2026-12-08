@@ -42,6 +42,20 @@
   </categories>
 
   <releases>
+    <release version="0.7.13" date="2026-12-08">
+      <description>
+        <ul>
+          <li>The terminal calendar's Guests field suggests people from your contacts and the guests of your events as an address is typed, as the app does.</li>
+          <li>A ? after an address in the terminal calendar's Guests field makes that guest optional.</li>
+          <li>With developer mode on, the terminal calendar's event details show the event's ids, and J copies it as JSON, as the app does.</li>
+          <li>In the terminal calendar's event details, E emails the guests and S saves the event as an .ics file, as the app's buttons do.</li>
+          <li>The terminal calendar's Repeats field, and callie edit --repeat, take a repeat in words, such as "every 2 weeks on mon wed until 2027-03-01", as the app's custom repeat does. An event's details in the terminal say how it repeats.</li>
+          <li>The terminal calendar shows its keys on a line of their own, ruled off above the status line, so messages and errors are no longer cut short.</li>
+          <li>Changing a repeating event in the terminal calendar asks whether to change this event, this and the following ones, or all of them, as the app does, rather than changing only the one chosen.</li>
+          <li>Log lines and warnings no longer draw over the terminal calendar while it is open; they still go to the log file, which callie logs -f follows.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.12" date="2026-12-03">
       <description>
         <ul>
