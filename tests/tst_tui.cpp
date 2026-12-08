@@ -283,11 +283,11 @@ void TestTui::leaderHintListsEveryLeaderKey()
 {
     m_state->press(m_settings->leaderKey());
     QCOMPARE(m_state->pending(), u"leader"_s);
-    // The keys' line, above the status line.
+    // The keys' line, above its rule and the status line.
     const auto footer = [this](int width) {
         const QStringList lines = renderTui(*m_state, *m_settings, Palette::forTheme({}), width, 30)
                                       .split(u'\n', Qt::SkipEmptyParts);
-        return lines.size() < 2 ? QString() : lines.at(lines.size() - 2);
+        return lines.size() < 3 ? QString() : lines.at(lines.size() - 3);
     };
     // Every key the leader takes in the terminal, the views and the rest, in 80 columns.
     const QString wide = footer(80);
@@ -314,11 +314,14 @@ void TestTui::keysHaveALineOfTheirOwn()
     // The message has the status line to itself, however many keys there are, even at 60 columns.
     const QStringList lines = renderTui(*m_state, *m_settings, Palette::forTheme({}), 60, 30)
                                   .split(u'\n', Qt::SkipEmptyParts);
-    QVERIFY(lines.size() >= 2);
+    QVERIFY(lines.size() >= 3);
     QVERIFY2(lines.last().trimmed() == m_state->message().left(58).trimmed(),
              qPrintable(lines.last()));
-    QVERIFY2(lines.at(lines.size() - 2).contains(u"Enter change"_s),
+    // Ruled off from the keys above it.
+    QVERIFY2(lines.at(lines.size() - 2).trimmed().startsWith(u"─"_s),
              qPrintable(lines.at(lines.size() - 2)));
+    QVERIFY2(lines.at(lines.size() - 3).contains(u"Enter change"_s),
+             qPrintable(lines.at(lines.size() - 3)));
 }
 
 void TestTui::viewsCoverTheirDays()

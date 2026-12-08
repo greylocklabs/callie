@@ -20,8 +20,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 ### Changed
 
-- The terminal calendar shows its keys on a line of their own above the status line, so messages
-  and errors are no longer cut short.
+- The terminal calendar shows its keys on a line of their own, ruled off above the status line, so
+  messages and errors are no longer cut short.
 
 ### Fixed
 
