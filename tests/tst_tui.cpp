@@ -24,6 +24,9 @@
 #include <QTimer>
 #include <ftxui/screen/string.hpp>
 
+#include <fcntl.h>
+#include <unistd.h>
+
 using namespace callie;
 using namespace callie::cli;
 using namespace Qt::StringLiterals;
@@ -144,6 +147,7 @@ private Q_SLOTS:
     void marksGuestsOptional();
     void showsDeveloperDetails();
     void emailsGuestsAndSavesAsIcs();
+    void quietStderrSendsNothingToTheTerminal();
     void leavingWhereAsksNoMorePlaces();
     void keepsTheFormOpenOnAnEventMovedToAnotherCalendar();
     void keepsTheFormOpenWhileAMoveIsSent();
@@ -1770,6 +1774,33 @@ void TestTui::emailsGuestsAndSavesAsIcs()
     retype(QString());
     m_state->press(u"Enter"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Details);
+}
+
+void TestTui::quietStderrSendsNothingToTheTerminal()
+{
+    // Stderr into a file for the test, then quieted and back.
+    const QString path = m_dir->filePath(u"stderr.txt"_s);
+    std::fflush(stderr);
+    const int before = ::dup(STDERR_FILENO);
+    const int file =
+        ::open(QFile::encodeName(path).constData(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    QVERIFY(before >= 0 && file >= 0);
+    ::dup2(file, STDERR_FILENO);
+    ::close(file);
+    {
+        const QuietStderr quiet;
+        std::fprintf(stderr, "drawn over the calendar\n");
+        qWarning("a warning while it draws");
+    }
+    std::fprintf(stderr, "after it quits\n");
+    std::fflush(stderr);
+    ::dup2(before, STDERR_FILENO);
+    ::close(before);
+    QFile written(path);
+    QVERIFY(written.open(QIODevice::ReadOnly));
+    const QByteArray text = written.readAll();
+    QVERIFY2(!text.contains("drawn over") && !text.contains("a warning"), text.constData());
+    QVERIFY(text.contains("after it quits"));
 }
 
 void TestTui::leavingWhereAsksNoMorePlaces()
