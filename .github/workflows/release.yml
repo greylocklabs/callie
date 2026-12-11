@@ -40,10 +40,10 @@ jobs:
           arch=true
           if [ -n "$PR" ]; then
             files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" -q '.[].filename')"
-            grep -qE '^(packaging/|core$|\.gitmodules$|tests/package_smoke\.sh$|CHANGELOG\.md$|\.github/workflows/release\.yml$)' <<<"$files" ||
+            grep -qE '^(packaging/|core$|\.gitmodules$|tests/package_smoke\.sh$|CHANGELOG\.md$|\.github/workflows/(release|arch)\.yml$)' <<<"$files" ||
               packaging=false
             # The slowest build, so only for what can change it, not the release notes.
-            grep -qE '^(packaging/arch/|core$|\.gitmodules$|\.github/workflows/release\.yml$)' <<<"$files" ||
+            grep -qE '^(packaging/arch/|core$|\.gitmodules$|\.github/workflows/(release|arch)\.yml$)' <<<"$files" ||
               arch=false
           fi
           echo "packaging=$packaging" >> "$GITHUB_OUTPUT"
@@ -183,92 +183,16 @@ jobs:
           path: "*.deb"
           if-no-files-found: error
 
-  # The Arch package, from the AUR's PKGBUILD built against this source, and the
-  # PKGBUILDs the AUR gets; and the same PKGBUILD built on Manjaro, whose libraries
-  # lag Arch's, as callie-manjaro-*. Arch moves quickly, so a failure here does not
-  # hold back the release; it goes out without an Arch package.
+  # The Arch and Manjaro packages. Arch moves quickly, so a failure here does not hold
+  # back the release; it goes out without the package, and an issue says so.
   arch:
     needs: [changes, source]
     if: needs.changes.outputs.arch == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: arch
-            image: archlinux:latest
-          - name: manjaro
-            image: manjarolinux/base:latest
-    name: arch (${{ matrix.name }})
-    # Manjaro's build shows when it fails, but holds back neither the AUR nor the release.
-    continue-on-error: ${{ matrix.name == 'manjaro' }}
-    runs-on: ubuntu-latest
-    container: ${{ matrix.image }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: source
-
-      - name: Build the package
-        # The same clients as the rpm and deb, from the environment; the AUR's
-        # PKGBUILD leaves them out.
-        env:
-          CALLIE_GOOGLE_CLIENT_ID: ${{ secrets.CALLIE_GOOGLE_CLIENT_ID }}
-          CALLIE_GOOGLE_CLIENT_SECRET: ${{ secrets.CALLIE_GOOGLE_CLIENT_SECRET }}
-          CALLIE_REQUIRE_GOOGLE_CLIENT: ${{ github.ref_type == 'tag' && '1' || '' }}
-        run: |
-          version="${{ needs.source.outputs.version }}"
-          pacman -Syu --noconfirm --needed base-devel git
-          # Manjaro's image comes with a builder user already.
-          id builder >/dev/null 2>&1 || useradd -m builder
-          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
-          sum="$(sha256sum "callie-$version.tar.xz" | cut -d' ' -f1)"
-          # The AUR's copies: the release's version and tarball checksum filled in.
-          mkdir -p aur
-          cp -r packaging/arch/callie packaging/arch/callie-git aur/
-          sed -i -e "s/^pkgver=.*/pkgver=$version/" \
-            -e "0,/^sha256sums=('[^']*'/s//sha256sums=('$sum'/" aur/callie/PKGBUILD
-          sed -i "s/^pkgver=.*/pkgver=$version.r0.g0000000/" aur/callie-git/PKGBUILD
-          mkdir /build
-          cp aur/callie/PKGBUILD "callie-$version.tar.xz" /build/
-          chown -R builder /build aur
-          for dir in aur/callie aur/callie-git; do
-            (cd "$dir" && sudo -u builder makepkg --printsrcinfo | tee .SRCINFO >/dev/null)
-          done
-          # The build from main is not built here, but its sources are fetched and its
-          # prepare() and pkgver() run, so a mistake in them does not reach the AUR.
-          cp -r aur/callie-git /build-git
-          chown -R builder /build-git
-          (cd /build-git && sudo -u builder makepkg --nobuild --nodeps --noconfirm)
-          # As for the rpm, link-time optimization only for a release.
-          [ "$GITHUB_REF_TYPE" = tag ] || echo 'options=(!lto)' >> /build/PKGBUILD
-          cd /build
-          sudo -u builder --preserve-env=CALLIE_GOOGLE_CLIENT_ID,CALLIE_GOOGLE_CLIENT_SECRET,CALLIE_REQUIRE_GOOGLE_CLIENT \
-            makepkg --syncdeps --noconfirm
-          mkdir "$GITHUB_WORKSPACE/pkg"
-          for file in "callie-$version"-*-x86_64.pkg.tar.zst; do
-            # The package is still callie; only Manjaro's file is named apart, as Ubuntu's deb is.
-            if [ "${{ matrix.name }}" = manjaro ]; then
-              cp "$file" "$GITHUB_WORKSPACE/pkg/callie-manjaro-${file#callie-}"
-            else
-              cp "$file" "$GITHUB_WORKSPACE/pkg/"
-            fi
-          done
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.name }}
-          path: pkg/*.pkg.tar.zst
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        if: matrix.name == 'arch'
-        with:
-          name: aur
-          path: aur
-          include-hidden-files: true
-          if-no-files-found: error
+    uses: ./.github/workflows/arch.yml
+    with:
+      version: ${{ needs.source.outputs.version }}
+      release: ${{ github.ref_type == 'tag' }}
+    secrets: inherit
 
   # The Flatpak, built and tested in its sandbox. Flathub builds the published
   # one, so this does not hold back the release either.
@@ -371,6 +295,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      issues: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -385,6 +310,18 @@ jobs:
             --title "Callie ${{ needs.source.outputs.version }}" \
             --notes-file dist/notes.md \
             dist/callie-*.tar.xz $(find dist -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst')
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          path: app
+
+      - name: Say which Arch package was left out
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: core/tooling/arch-missing.sh ../dist "$GITHUB_REF_NAME" "$RUN"
 
   # The AUR's callie and callie-git, once the release is out. It needs an AUR
   # account's SSH key in AUR_SSH_PRIVATE_KEY; without one it says so and stops.

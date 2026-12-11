@@ -1,0 +1,84 @@
+name: Add Arch packages to a release
+
+# Builds the Arch or Manjaro package a release went out without, from its tag and its
+# source tarball, and attaches it to the release. The packages repository's hourly
+# rebuild then serves it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.7.13.
+        required: true
+        type: string
+      packages:
+        description: Which packages to add.
+        default: both
+        type: choice
+        options: [both, arch, manjaro]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      flavors: ${{ steps.release.outputs.flavors }}
+    steps:
+      - name: Fetch the release's source tarball
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'callie-*.tar.xz'
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          case "$PACKAGES" in
+            both) echo 'flavors=["arch", "manjaro"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "flavors=[\"$PACKAGES\"]" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source
+          path: callie-*.tar.xz
+          if-no-files-found: error
+
+  arch:
+    needs: source
+    uses: ./.github/workflows/arch.yml
+    with:
+      version: ${{ needs.source.outputs.version }}
+      flavors: ${{ needs.source.outputs.flavors }}
+      ref: ${{ inputs.tag }}
+      release: true
+    secrets: inherit
+
+  attach:
+    needs: [source, arch]
+    if: ${{ !cancelled() && needs.source.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{arch,manjaro}"
+          path: pkg
+          merge-multiple: true
+
+      - name: Attach the packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          shopt -s nullglob
+          files=(pkg/*.pkg.tar.zst)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no package built" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"

@@ -1,0 +1,79 @@
+name: Arch packages
+
+# The Arch package, built by core/tooling/arch-package.sh from the source tarball in the
+# caller's "source" artifact, and the PKGBUILDs the AUR gets; and
+# the same PKGBUILD built on Manjaro, whose libraries lag Arch's, as callie-manjaro-*.
+# Used by release.yml and by arch-add.yml, which adds them to a release afterwards.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the source tarball is of, such as 0.9.2.
+        required: true
+        type: string
+      flavors:
+        description: Which packages to build, as a JSON list of arch and manjaro.
+        default: '["arch", "manjaro"]'
+        type: string
+      ref:
+        description: What to check out for the PKGBUILDs, if not the caller's ref.
+        default: ""
+        type: string
+      release:
+        description: A build for a release, with link-time optimization.
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(inputs.flavors) }}
+    name: ${{ matrix.name }}
+    # Manjaro's build shows when it fails, but holds back neither the AUR nor the release.
+    continue-on-error: ${{ matrix.name == 'manjaro' }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.name == 'manjaro' && 'manjarolinux/base:latest' || 'archlinux:latest' }}
+    steps:
+      # Without git, checkout cannot fetch core.
+      - name: Install git
+        run: pacman -Syu --noconfirm --needed git
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: source
+
+      - name: Build the package
+        # The same clients as the rpm and deb, from the environment; the AUR's
+        # PKGBUILD leaves them out.
+        env:
+          CALLIE_GOOGLE_CLIENT_ID: ${{ secrets.CALLIE_GOOGLE_CLIENT_ID }}
+          CALLIE_GOOGLE_CLIENT_SECRET: ${{ secrets.CALLIE_GOOGLE_CLIENT_SECRET }}
+          CALLIE_REQUIRE_GOOGLE_CLIENT: ${{ inputs.release && '1' || '' }}
+        run: >-
+          core/tooling/arch-package.sh "${{ inputs.version }}" "${{ matrix.name }}"
+          ${{ inputs.release && 'release' || '' }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: pkg/*.pkg.tar.zst
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.name == 'arch'
+        with:
+          name: aur
+          path: aur
+          include-hidden-files: true
+          if-no-files-found: error
