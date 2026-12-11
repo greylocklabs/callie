@@ -97,6 +97,7 @@ private Q_SLOTS:
     void createReportsWhatGoogleSaid();
     void createWithTakenIdIsAlreadyMade();
     void importedEventsAreStoredOneByOne();
+    void importedInvitationsGoInWithoutTheirPeople();
     void importedOccurrencesArePatchedQuietly();
     void importedAllDayOccurrencesAreFoundByDate();
     void anOccurrenceGoogleCannotFindStopsTheImport();
@@ -722,6 +723,47 @@ void TestGoogleSync::importedEventsAreStoredOneByOne()
     QCOMPARE(changed.size(), 1);
     const QList<GoogleEvent> stored = m_cache->events(kAccount, u"team"_s);
     QVERIFY(std::ranges::any_of(stored, [](const GoogleEvent &e) { return e.id == u"made"; }));
+}
+
+void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
+{
+    // Google turns down an event whose organizer and guests leave out the calendar's owner, as
+    // an appointment's .ics does; it goes in again as a copy without them.
+    syncOnce();
+    m_google->responses.clear();
+    m_google->on(
+        u"calendars/team/events/import"_s, 400,
+        R"({"error":{"message":"The owner of the calendar must either be the organizer or an attendee of an event that is imported."}})");
+    m_google->on(u"calendars/team/events/import"_s, 200, kCreated);
+    const ics::GoogleImport event{
+        {{u"iCalUID"_s, u"visit"_s},
+         {u"organizer"_s, QJsonObject{{u"email"_s, u"noreply@clinic.example"_s}}}},
+        {}};
+    int count = -1;
+    QString error;
+    m_sync->importEvents(kAccount, u"team"_s, {event}, [&](int imported, const QString &failed) {
+        count = imported;
+        error = failed;
+    });
+    QTRY_COMPARE(count, 1);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 2);
+    const QByteArray retried = m_apiServer->requests.last().body;
+    QVERIFY(retried.contains("visit"));
+    QVERIFY(!retried.contains("organizer"));
+
+    // A copy that is still turned down says why, and is not tried again.
+    m_google->responses.clear();
+    m_google->on(u"calendars/team/events/import"_s, 400,
+                 R"({"error":{"message":"Invalid start time."}})");
+    count = -1;
+    m_sync->importEvents(kAccount, u"team"_s, {event}, [&](int imported, const QString &failed) {
+        count = imported;
+        error = failed;
+    });
+    QTRY_COMPARE(count, 0);
+    QVERIFY(error.contains(u"Invalid start time."_s));
+    QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 4);
 }
 
 void TestGoogleSync::importedOccurrencesArePatchedQuietly()
