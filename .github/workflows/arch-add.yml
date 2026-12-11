@@ -78,11 +78,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          PACKAGES: ${{ inputs.packages }}
         run: |
           shopt -s nullglob
           files=(pkg/*.pkg.tar.zst)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "no package built" >&2
-            exit 1
+          if [ ${#files[@]} -gt 0 ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"
           fi
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"
+          # Manjaro's build reports success when it fails, so each package asked for is looked for.
+          missing=0
+          arch=(pkg/callie-[0-9]*.pkg.tar.zst)
+          manjaro=(pkg/callie-manjaro-*.pkg.tar.zst)
+          if [ "$PACKAGES" != manjaro ] && [ ${#arch[@]} -eq 0 ]; then
+            echo "the Arch package did not build" >&2
+            missing=1
+          fi
+          if [ "$PACKAGES" != arch ] && [ ${#manjaro[@]} -eq 0 ]; then
+            echo "the Manjaro package did not build" >&2
+            missing=1
+          fi
+          exit "$missing"
