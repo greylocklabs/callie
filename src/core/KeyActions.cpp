@@ -105,8 +105,8 @@ QList<KeyAction> keyActions()
         briefly(act(u"toggleGrid"_s, KeyActions::tr("Grid view or list view"), u"views"_s, {}, {},
                     u"g"_s, false, W::Terminal),
                 KeyActions::tr("grid")),
-        briefly(act(u"releaseNotes"_s, KeyActions::tr("All release notes, in the browser"),
-                    u"general"_s, {}, {}, u"?"_s, false, W::Terminal),
+        briefly(act(u"releaseNotes"_s, KeyActions::tr("All release notes"), u"general"_s, {}, {},
+                    u"?"_s, false, W::Terminal),
                 KeyActions::tr("notes")),
         // The terminal calendar's own.
         act(u"nextView"_s, KeyActions::tr("Next view"), u"views"_s, {}, u"Tab"_s, {}, false,
@@ -127,8 +127,8 @@ QList<KeyAction> keyActions()
             false, W::Terminal),
         act(u"calendars"_s, KeyActions::tr("Show or hide calendars"), u"general"_s, {}, u"c"_s, {},
             false, W::Terminal),
-        act(u"commandLine"_s, KeyActions::tr("Command line, such as :week or :settings"),
-            u"general"_s, {}, u":"_s, {}, false, W::Terminal),
+        act(u"commandLine"_s, KeyActions::tr("Command line"), u"general"_s, {}, u":"_s, {}, false,
+            W::Terminal),
         act(u"quitTerminal"_s, KeyActions::tr("Quit"), u"general"_s, {}, u"q"_s, {}, false,
             W::Terminal),
         // In an event's details.

@@ -1839,6 +1839,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Next day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next month</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous month</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next week</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous week</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source> Tab commands   Esc close </source>
         <translation type="unfinished"></translation>
     </message>
@@ -4011,7 +4035,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>All release notes, in the browser</source>
+        <source>All release notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4052,10 +4080,6 @@
     </message>
     <message>
         <source>Show or hide calendars</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Command line, such as :week or :settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

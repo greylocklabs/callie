@@ -991,8 +991,25 @@ Element help(const TuiState &state, const Look &look)
         // The command line opens on Space when : is the leader.
         if (action.id == u"commandLine" && leader == u":")
             key = u"Space"_s;
+        // A column has room for a few words, so h and l say what they step by in this view.
+        QString what = action.label;
+        if (action.id == u"previous" || action.id == u"next") {
+            const bool next = action.id == u"next";
+            switch (state.view()) {
+            case TuiState::View::Day:
+                what = next ? QObject::tr("Next day") : QObject::tr("Previous day");
+                break;
+            case TuiState::View::Month:
+                what = next ? QObject::tr("Next month") : QObject::tr("Previous month");
+                break;
+            case TuiState::View::Week:
+            case TuiState::View::Agenda:
+                what = next ? QObject::tr("Next week") : QObject::tr("Previous week");
+                break;
+            }
+        }
         if (!key.isEmpty())
-            keys.append({key, action.label});
+            keys.append({key, what});
     }
     // As wide as the longest key and a gap, so each description lines up in both columns.
     qsizetype width = 0;
