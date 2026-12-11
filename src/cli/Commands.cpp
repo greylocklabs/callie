@@ -480,6 +480,25 @@ QString remindersText(const QList<int> &minutes)
     return parts.join(u", "_s);
 }
 
+bool readCall(const QString &text, EditOptions &options)
+{
+    const QString answer = text.trimmed().toLower();
+    if (answer == u"on" || answer == u"yes") {
+        options.video = true;
+        return true;
+    }
+    if (answer.isEmpty() || answer == u"off" || answer == u"no") {
+        options.video = false;
+        return true;
+    }
+    // Only a link Callie knows as a call, so it reads back as one and can be taken out again.
+    const QUrl link(text.trimmed());
+    if (!link.isValid() || places::findCallLink(text.trimmed()) != link)
+        return false;
+    options.callLink = link;
+    return true;
+}
+
 void Commands::edit(const QString &id, const EditOptions &options, const QString &scopeText,
                     const Done &done)
 {

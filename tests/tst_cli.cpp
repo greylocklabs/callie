@@ -145,6 +145,7 @@ private Q_SLOTS:
     void editSetsRemindersAndATimeZone();
     void editMovesToAnotherCalendar();
     void editVideoMakesAZoomMeetingWhenChosen();
+    void callsAreReadAsEditTakesThem();
     void editVideoTakesACallsLink();
     void editAllDayEndsOnItsLastDay();
     void repeatIsForTheWholeSeries();
@@ -647,6 +648,23 @@ void TestCli::editVideoMakesAZoomMeetingWhenChosen()
     QCOMPARE(edit(options), 0);
     QCOMPARE(named(u"Dentist"_s, QDate(2026, 10, 7)).location, where);
     m_commands->setZoom(nullptr);
+}
+
+void TestCli::callsAreReadAsEditTakesThem()
+{
+    const auto read = [](const QString &text) {
+        EditOptions options;
+        return readCall(text, options) ? std::optional(options) : std::nullopt;
+    };
+    QCOMPARE(read(u"on"_s)->video, true);
+    QCOMPARE(read(u"Yes"_s)->video, true);
+    QCOMPARE(read(u"off"_s)->video, false);
+    QCOMPARE(read(QString())->video, false);
+    QCOMPARE(read(u" https://zoom.us/j/1 "_s)->callLink, QUrl(u"https://zoom.us/j/1"_s));
+    // A link that is not a call would not read back as one, so it is not taken.
+    QVERIFY(!read(u"https://example.com/room"_s));
+    QVERIFY(!read(u"https://zoom.us/j/1 and more"_s));
+    QVERIFY(!read(u"maybe"_s));
 }
 
 void TestCli::editVideoTakesACallsLink()

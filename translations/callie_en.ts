@@ -4648,7 +4648,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A call is yes, no, or a link such as https://zoom.us/j/123.</source>
+        <source>A call is yes, no, or a call&apos;s link such as https://zoom.us/j/123.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

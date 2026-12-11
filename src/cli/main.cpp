@@ -1230,13 +1230,7 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         options.remind = value("remind");
         options.zone = value("zone");
         if (const auto video = value("video")) {
-            const QString answer = video->toLower();
-            const QUrl link(video->trimmed());
-            if (QStringList{u"on"_s, u"off"_s, u"yes"_s, u"no"_s}.contains(answer)) {
-                options.video = answer == u"on" || answer == u"yes";
-            } else if (link.isValid() && (link.scheme() == u"https" || link.scheme() == u"http")) {
-                options.callLink = link;
-            } else {
+            if (!cli::readCall(*video, options)) {
                 err << QObject::tr("callie: --video is on, off, or a call's link") << "\n";
                 return 2;
             }

@@ -2315,6 +2315,11 @@ void TestTui::fillsInANewEventsForm()
     m_state->press(u"Enter"_s);
     QVERIFY(m_state->messageIsError());
     m_state->press(u"Enter"_s);
+    retype(u"https://example.com/room"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY(m_state->messageIsError());
+    QVERIFY(!value(TuiState::Field::Where).contains(u"example.com"_s));
+    m_state->press(u"Enter"_s);
     retype(QString());
     m_state->press(u"Enter"_s);
     QCOMPARE(value(TuiState::Field::Call), u"no"_s);
