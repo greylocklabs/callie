@@ -6,6 +6,7 @@
 #include "callie/ContactBook.h"
 #include "callie/Ics.h"
 #include "callie/LocalCalendars.h"
+#include "callie/Places.h"
 #include "callie/QuickAdd.h"
 #include "callie/Repeat.h"
 #include "callie/SearchModel.h"
@@ -508,6 +509,14 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
     edit.guests = options.guests;
     edit.optionalGuests = options.optionalGuests;
     edit.videoCall = options.video;
+    // A link given for the call goes in Where, as one pasted there in the app, replacing the
+    // calendar's own call.
+    if (options.callLink) {
+        edit.location = Zoom::withMeeting(
+            places::withoutCallLinks(edit.location.value_or(event.location)), *options.callLink);
+        if (event.conferenceUrl.isValid())
+            edit.videoCall = false;
+    }
 
     if (options.start || options.end || options.allDay) {
         const bool allDay = options.allDay.value_or(event.allDay);
@@ -671,8 +680,10 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
                 });
             return;
         }
-        if (edit.videoCall && !*edit.videoCall && zoom && Zoom::hasMeeting(where)) {
-            edit.location = Zoom::withoutMeetings(where);
+        // Off takes a call link in Where too, unless a new one was just given.
+        if (edit.videoCall && !*edit.videoCall && !options.callLink) {
+            if (places::findCallLink(where).isValid() || (zoom && Zoom::hasMeeting(where)))
+                edit.location = Zoom::withoutMeetings(places::withoutCallLinks(where));
             if (!event.conferenceUrl.isValid())
                 edit.videoCall.reset();
         }

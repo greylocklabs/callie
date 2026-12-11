@@ -1803,6 +1803,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Enter link   Space switch   j k fields   u take back   Esc back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Enter change   j k fields   u take back   Esc back</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1812,6 +1816,10 @@
     </message>
     <message>
         <source>Enter search   Esc cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a link, yes for a new call, or empty for none   Enter save   Esc cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2105,7 +2113,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>callie: --video is on or off</source>
+        <source>callie: --video is on, off, or a call&apos;s link</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4637,6 +4645,10 @@
     </message>
     <message>
         <source>No command %1. There are %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A call is yes, no, or a link such as https://zoom.us/j/123.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -53,6 +53,13 @@ QUrl findCallLink(const QString &text)
     return {};
 }
 
+QString withoutCallLinks(const QString &text)
+{
+    QStringList words = text.split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts);
+    words.removeIf([](const QString &word) { return findCallLink(word).isValid(); });
+    return words.join(u' ');
+}
+
 QUrl mapUrl(const QString &app, const QString &location)
 {
     const QString place = location.simplified();

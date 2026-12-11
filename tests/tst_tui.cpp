@@ -1007,8 +1007,11 @@ void TestTui::callFieldIsTheEventsOwnCall()
     TuiState state(source, *m_settings, [] { return kNow; });
     QVERIFY(!e.joinUrl().isEmpty());
     QCOMPARE(state.fieldValue(e, TuiState::Field::Call), u"no"_s);
+    // The call is its link: the calendar's own, or one in Where ahead of it.
     e.conferenceUrl = QUrl(u"https://meet.google.com/abc-defg-hij"_s);
-    QCOMPARE(state.fieldValue(e, TuiState::Field::Call), u"yes"_s);
+    QCOMPARE(state.fieldValue(e, TuiState::Field::Call), u"https://meet.google.com/abc-defg-hij"_s);
+    e.location = u"Room 4 https://zoom.us/j/123"_s;
+    QCOMPARE(state.fieldValue(e, TuiState::Field::Call), u"https://zoom.us/j/123"_s);
 }
 
 void TestTui::onlyWebCallsOpen()
@@ -2290,11 +2293,34 @@ void TestTui::fillsInANewEventsForm()
     m_state->press(u"Enter"_s);
     QCOMPARE(value(TuiState::Field::Notes), u"Bring clay"_s);
     QVERIFY(!m_state->messageIsError());
-    // A video call is asked for with Enter; its link comes from the calendar once it syncs.
+    // A link typed for the call goes in Where, and none takes it out again.
     m_state->press(u"k"_s);
     QCOMPARE(m_state->field(), TuiState::Field::Call);
     QCOMPARE(value(TuiState::Field::Call), u"no"_s);
     m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->mode(), TuiState::Mode::Typing);
+    QCOMPARE(m_state->input(), QString());
+    retype(u"https://zoom.us/j/123"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QCOMPARE(value(TuiState::Field::Call), u"https://zoom.us/j/123"_s);
+    QVERIFY(value(TuiState::Field::Where).contains(u"https://zoom.us/j/123"_s));
+    m_state->press(u"Enter"_s);
+    retype(u"https://meet.google.com/abc-defg-hij"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(value(TuiState::Field::Call), u"https://meet.google.com/abc-defg-hij"_s);
+    QVERIFY(!value(TuiState::Field::Where).contains(u"zoom"_s));
+    m_state->press(u"Enter"_s);
+    retype(u"not a link"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY(m_state->messageIsError());
+    m_state->press(u"Enter"_s);
+    retype(QString());
+    m_state->press(u"Enter"_s);
+    QCOMPARE(value(TuiState::Field::Call), u"no"_s);
+    QVERIFY(!value(TuiState::Field::Where).contains(u"https"_s));
+    // Space asks for a new call; its link comes from the calendar once it syncs.
+    m_state->press(u" "_s);
     QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
 
     // Tab on an empty line waits, as Enter does.

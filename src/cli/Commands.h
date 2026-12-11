@@ -38,6 +38,8 @@ struct EditOptions
     std::optional<QStringList> guests;
     std::optional<QStringList> optionalGuests;
     std::optional<bool> video;
+    /// A call link of the user's own, put in Where in place of the event's call.
+    std::optional<QUrl> callLink;
     /// A calendar to move the event to, by name or id; it takes the whole series.
     std::optional<QString> calendar;
     /// Reminders as remindersOf() reads them: "10m, 1h", "none" or "default".

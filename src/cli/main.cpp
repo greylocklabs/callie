@@ -1231,11 +1231,15 @@ int runEvents(QCoreApplication &app, const QString &command, const QStringList &
         options.zone = value("zone");
         if (const auto video = value("video")) {
             const QString answer = video->toLower();
-            if (!QStringList{u"on"_s, u"off"_s, u"yes"_s, u"no"_s}.contains(answer)) {
-                err << QObject::tr("callie: --video is on or off") << "\n";
+            const QUrl link(video->trimmed());
+            if (QStringList{u"on"_s, u"off"_s, u"yes"_s, u"no"_s}.contains(answer)) {
+                options.video = answer == u"on" || answer == u"yes";
+            } else if (link.isValid() && (link.scheme() == u"https" || link.scheme() == u"http")) {
+                options.callLink = link;
+            } else {
+                err << QObject::tr("callie: --video is on, off, or a call's link") << "\n";
                 return 2;
             }
-            options.video = answer == u"on" || answer == u"yes";
         }
         commands.edit(args.at(1), options, scope, done);
     } else if (command == u"delete" && args.size() == 2) {
@@ -1371,7 +1375,9 @@ int main(int argc, char *argv[])
             {{u"optional"_s},
              u"With edit: the guests who need not come, comma separated; the rest are required."_s,
              u"list"_s},
-            {{u"video"_s}, u"With edit: on or off, to add or remove a video call."_s, u"on"_s},
+            {{u"video"_s},
+             u"With edit: on or off, to add or remove a video call, or a call's link to use."_s,
+             u"on"_s},
             {{u"remind"_s},
              u"With edit: reminders before it, such as 10m,1h; none; or default."_s,
              u"times"_s},
