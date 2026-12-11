@@ -317,6 +317,8 @@ jobs:
           path: app
 
       - name: Say which Arch package was left out
+        # The release is out by now, so this holds back nothing after it.
+        continue-on-error: true
         working-directory: app
         env:
           GH_TOKEN: ${{ github.token }}

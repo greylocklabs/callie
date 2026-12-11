@@ -16,10 +16,6 @@ on:
         description: Which packages to build, as a JSON list of arch and manjaro.
         default: '["arch", "manjaro"]'
         type: string
-      ref:
-        description: What to check out for the PKGBUILDs, if not the caller's ref.
-        default: ""
-        type: string
       release:
         description: A build for a release, with link-time optimization.
         default: false
@@ -46,7 +42,6 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
           submodules: true
 
       - uses: actions/download-artifact@v8
@@ -60,9 +55,10 @@ jobs:
           CALLIE_GOOGLE_CLIENT_ID: ${{ secrets.CALLIE_GOOGLE_CLIENT_ID }}
           CALLIE_GOOGLE_CLIENT_SECRET: ${{ secrets.CALLIE_GOOGLE_CLIENT_SECRET }}
           CALLIE_REQUIRE_GOOGLE_CLIENT: ${{ inputs.release && '1' || '' }}
-        run: >-
-          core/tooling/arch-package.sh "${{ inputs.version }}" "${{ matrix.name }}"
-          ${{ inputs.release && 'release' || '' }}
+          VERSION: ${{ inputs.version }}
+          FLAVOR: ${{ matrix.name }}
+          RELEASE: ${{ inputs.release && 'release' || '' }}
+        run: core/tooling/arch-package.sh "$VERSION" "$FLAVOR" "$RELEASE"
 
       - uses: actions/upload-artifact@v7
         with:

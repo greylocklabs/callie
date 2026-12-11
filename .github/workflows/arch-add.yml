@@ -1,7 +1,8 @@
 name: Add Arch packages to a release
 
-# Builds the Arch or Manjaro package a release went out without, from its tag and its
-# source tarball, and attaches it to the release. The packages repository's hourly
+# Builds the Arch or Manjaro package a release went out without from its source
+# tarball, with the PKGBUILDs and build of the branch it is run from, so a fix made
+# since reaches it, and attaches it to the release. The packages repository's hourly
 # rebuild then serves it.
 
 on:
@@ -34,6 +35,10 @@ jobs:
           TAG: ${{ inputs.tag }}
           PACKAGES: ${{ inputs.packages }}
         run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "not a release tag: $TAG" >&2
+            exit 1
+          fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'callie-*.tar.xz'
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           case "$PACKAGES" in
@@ -53,7 +58,6 @@ jobs:
     with:
       version: ${{ needs.source.outputs.version }}
       flavors: ${{ needs.source.outputs.flavors }}
-      ref: ${{ inputs.tag }}
       release: true
     secrets: inherit
 
