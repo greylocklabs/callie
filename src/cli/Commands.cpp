@@ -314,8 +314,21 @@ std::optional<QDateTime> Commands::when(const QString &text, QDate day) const
     // The whole text a date, not a date with words after it.
     if (const QDate date = QDate::fromString(trimmed, u"yyyy-MM-dd"_s); date.isValid())
         return QDateTime(date, QTime(0, 0), m_zone);
-    if (const QTime time = QTime::fromString(trimmed, u"H:mm"_s); time.isValid() && day.isValid())
+    // A clock time either way Settings shows one, "9:30" or "9:30 PM", alone or after a date.
+    const auto clock = [](const QString &text) {
+        for (const QString &format : {u"H:mm"_s, u"h:mm AP"_s, u"h:mmAP"_s}) {
+            if (const QTime time = QTime::fromString(text, format); time.isValid())
+                return time;
+            if (const QTime time = QLocale().toTime(text, format); time.isValid())
+                return time;
+        }
+        return QTime();
+    };
+    if (const QTime time = clock(trimmed); time.isValid() && day.isValid())
         return QDateTime(day, time, m_zone);
+    const QDate date = QDate::fromString(trimmed.left(10), u"yyyy-MM-dd"_s);
+    if (const QTime time = clock(trimmed.mid(10).trimmed()); date.isValid() && time.isValid())
+        return QDateTime(date, time, m_zone);
     // Words, as `callie add` reads them: "friday 3pm", "tomorrow".
     const EventDraft parsed = QuickAdd::parse(u"x "_s + trimmed, m_now, m_zone);
     if (!parsed.timeGuessed && parsed.start.isValid() && parsed.summary == u"x")

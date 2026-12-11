@@ -129,6 +129,7 @@ private Q_SLOTS:
     void callsOpen();
     void onlyWebCallsOpen();
     void changesAnEventsFields();
+    void fieldTimesFollowTheClockSetting();
     void movesAnEventKeepingItsLength();
     void copiesAndDuplicatesEvents();
     void onlyChangesWhatCanBeChanged();
@@ -1037,6 +1038,37 @@ void TestTui::retype(const QString &text)
         m_state->press(QString(c));
 }
 
+void TestTui::fieldTimesFollowTheClockSetting()
+{
+    // On the clock Settings chose, and read back as they are shown.
+    m_settings->setTimeFormat(Settings::TimeFormat::TwelveHour);
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    m_state->press(u"j"_s);
+    m_state->press(u"j"_s);
+    QCOMPARE(m_state->field(), TuiState::Field::Starts);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(m_state->input(), u"2026-10-07 4:00 PM"_s);
+    retype(u"2026-10-07 4:30 PM"_s);
+    m_state->press(u"Enter"_s);
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QCOMPARE(shown(u"Dentist"_s)->start,
+             QDateTime(QDate(2026, 10, 7), QTime(16, 30), QTimeZone::UTC));
+    m_state->press(u"Enter"_s);
+    retype(u"5:00 PM"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(shown(u"Dentist"_s)->start,
+             QDateTime(QDate(2026, 10, 7), QTime(17, 0), QTimeZone::UTC));
+    m_settings->setTimeFormat(Settings::TimeFormat::TwentyFourHour);
+    QCOMPARE(m_state->fieldValue(*shown(u"Dentist"_s), TuiState::Field::Starts),
+             u"2026-10-07 17:00"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"2026-10-07 9:15"_s);
+    m_state->press(u"Enter"_s);
+    QCOMPARE(shown(u"Dentist"_s)->start,
+             QDateTime(QDate(2026, 10, 7), QTime(9, 15), QTimeZone::UTC));
+}
+
 std::optional<Event> TestTui::shown(const QString &summary) const
 {
     for (const Event &e : m_state->events()) {
@@ -1048,13 +1080,14 @@ std::optional<Event> TestTui::shown(const QString &summary) const
 
 void TestTui::changesAnEventsFields()
 {
+    m_settings->setTimeFormat(Settings::TimeFormat::TwelveHour);
     QVERIFY(select(u"Dentist"_s));
     m_state->press(u"e"_s);
     QCOMPARE(m_state->mode(), TuiState::Mode::Editing);
     QCOMPARE(m_state->field(), TuiState::Field::Title);
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 110, 30);
     QVERIFY2(drawn.contains(u"Where"_s) && drawn.contains(u"Clinic"_s), qPrintable(drawn));
-    QVERIFY(drawn.contains(u"2026-10-07 16:00"_s));
+    QVERIFY2(drawn.contains(u"2026-10-07 4:00 PM"_s), qPrintable(drawn));
 
     // A field is typed again from what it holds, and saved as callie edit saves it.
     m_state->press(u"Enter"_s);
