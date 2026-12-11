@@ -167,7 +167,25 @@ void GoogleSync::importEvents(const Account &account, const QString &calendarId,
                         retry();
                         return;
                     }
+                    // Google takes an event with an organizer or guests only when the
+                    // calendar's owner is one of them, so it goes again as a copy of its own.
+                    const bool invitation =
+                        next.event.contains(u"organizer"_s) || next.event.contains(u"attendees"_s);
+                    if ((error.status == 400 || error.status == 403) && invitation) {
+                        qCInfo(lcSync)
+                            << "import into" << calendarId
+                            << "turned down, trying without its people:" << error.message;
+                        ics::GoogleImport copy = next;
+                        copy.event.remove(u"organizer"_s);
+                        copy.event.remove(u"attendees"_s);
+                        QList<ics::GoogleImport> rest = events;
+                        rest.prepend(copy);
+                        importEvents(account, calendarId, rest, done, imported);
+                        return;
+                    }
                     if (error) {
+                        qCWarning(lcSync)
+                            << "import into" << calendarId << "failed:" << error.message;
                         failed(imported,
                                tr("Google could not import the events: %1").arg(error.message));
                         return;
