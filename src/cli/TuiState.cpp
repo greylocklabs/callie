@@ -1599,12 +1599,12 @@ QString TuiState::repeatWords(const Event &event) const
 QString TuiState::fieldValue(const Event &event, Field field) const
 {
     const Times &times = *m_settings.times();
-    // As callie add and callie edit read them: an all-day event's days alone,
-    // and its end as its last day.
+    // As callie add and callie edit read them, on the clock Settings chose: an all-day
+    // event's days alone, and its end as its last day.
     const auto at = [&](const QDateTime &when, bool end) {
-        if (event.allDay)
-            return times.date(when).date().addDays(end ? -1 : 0).toString(Qt::ISODate);
-        return when.toTimeZone(times.zone()).toString(u"yyyy-MM-dd HH:mm"_s);
+        const QString day =
+            times.date(when).date().addDays(event.allDay && end ? -1 : 0).toString(Qt::ISODate);
+        return event.allDay ? day : day + u' ' + times.time(when);
     };
     switch (field) {
     case Field::Title: return event.summary;
