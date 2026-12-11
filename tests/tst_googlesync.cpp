@@ -731,9 +731,9 @@ void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
     // an appointment's .ics does; it goes in again as a copy without them.
     syncOnce();
     m_google->responses.clear();
-    m_google->on(
-        u"calendars/team/events/import"_s, 400,
-        R"({"error":{"message":"The owner of the calendar must either be the organizer or an attendee of an event that is imported."}})");
+    const QByteArray owners =
+        R"({"error":{"message":"The owner of the calendar must either be the organizer or an attendee of an event that is imported."}})";
+    m_google->on(u"calendars/team/events/import"_s, 400, owners);
     m_google->on(u"calendars/team/events/import"_s, 200, kCreated);
     const ics::GoogleImport event{
         {{u"iCalUID"_s, u"visit"_s},
@@ -752,8 +752,22 @@ void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
     QVERIFY(retried.contains("visit"));
     QVERIFY(!retried.contains("organizer"));
 
+    // Turned down for any other reason, as a rate limit, it keeps its people and says why.
+    m_google->responses.clear();
+    m_google->on(u"calendars/team/events/import"_s, 403,
+                 R"({"error":{"message":"Rate Limit Exceeded"}})");
+    count = -1;
+    m_sync->importEvents(kAccount, u"team"_s, {event}, [&](int imported, const QString &failed) {
+        count = imported;
+        error = failed;
+    });
+    QTRY_COMPARE(count, 0);
+    QVERIFY(error.contains(u"Rate Limit Exceeded"_s));
+    QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 3);
+
     // A copy that is still turned down says why, and is not tried again.
     m_google->responses.clear();
+    m_google->on(u"calendars/team/events/import"_s, 400, owners);
     m_google->on(u"calendars/team/events/import"_s, 400,
                  R"({"error":{"message":"Invalid start time."}})");
     count = -1;
@@ -763,7 +777,7 @@ void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
     });
     QTRY_COMPARE(count, 0);
     QVERIFY(error.contains(u"Invalid start time."_s));
-    QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 4);
+    QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 5);
 }
 
 void TestGoogleSync::importedOccurrencesArePatchedQuietly()

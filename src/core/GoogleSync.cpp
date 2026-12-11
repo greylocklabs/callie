@@ -169,9 +169,13 @@ void GoogleSync::importEvents(const Account &account, const QString &calendarId,
                     }
                     // Google takes an event with an organizer or guests only when the
                     // calendar's owner is one of them, so it goes again as a copy of its own.
+                    // Google gives no reason code for that, only its message.
                     const bool invitation =
                         next.event.contains(u"organizer"_s) || next.event.contains(u"attendees"_s);
-                    if ((error.status == 400 || error.status == 403) && invitation) {
+                    const bool notTheOwners =
+                        (error.status == 400 || error.status == 403) &&
+                        error.message.contains(u"organizer or an attendee"_s, Qt::CaseInsensitive);
+                    if (notTheOwners && invitation) {
                         qCInfo(lcSync)
                             << "import into" << calendarId
                             << "turned down, trying without its people:" << error.message;
