@@ -21,7 +21,9 @@ to `main`, which repository admins may do.
 Pushing the tag runs the release workflow. It checks the versions again, builds the source tarball
 and the `.deb`, `.rpm`, Arch and Manjaro packages, and publishes a GitHub release with the notes
 from `CHANGELOG.md`. The Arch and Manjaro packages do not hold the release back: when one fails,
-the release goes out without it. The [Greylock Labs repository](https://github.com/greylocklabs/packages) picks the
+the release goes out without it, and an issue names the missing package. Once the build is fixed,
+run the "Add Arch packages to a release" workflow with the release's tag to build the package and
+attach it. The [Greylock Labs repository](https://github.com/greylocklabs/packages) picks the
 packages up within the hour.
 
 The packages take the Google OAuth client from the repository's `CALLIE_GOOGLE_CLIENT_ID` and
@@ -34,10 +36,10 @@ it, Callie does not offer Zoom.
 ## AUR
 
 `packaging/arch/` holds the PKGBUILDs: `callie` builds a release's tarball and `callie-git` builds
-`main`. The release workflow's `arch` job fills in the release's version and the tarball's
-checksum, builds `callie` against it with the Google client from the Actions secrets, as the rpm and
-deb have it, and attaches the package to the release. It also runs `callie-git`'s `prepare()` and
-`pkgver()`.
+`main`. The release workflow's `arch` job, through core's `tooling/arch-package.sh`, fills in the
+release's version and the tarball's checksum, builds `callie` against it with the Google client
+from the Actions secrets, as the rpm and deb have it, and attaches the package to the release. It
+also runs `callie-git`'s `prepare()` and `pkgver()`.
 
 After the release, the `aur` job pushes both PKGBUILDs and their `.SRCINFO`, as the `arch` job
 filled them in, to the AUR. It needs an AUR account's SSH key in the `AUR_SSH_PRIVATE_KEY` secret;
