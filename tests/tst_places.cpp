@@ -14,6 +14,7 @@ class TestPlaces : public QObject
 private Q_SLOTS:
     void callLinksAreFound_data();
     void callLinksAreFound();
+    void callLinksAreTakenOut();
     void mapLinksFollowTheApp();
     void joinPrefersTheLinkInWhere();
 };
@@ -51,6 +52,13 @@ void TestPlaces::callLinksAreFound()
     QFETCH(QString, text);
     QFETCH(QUrl, link);
     QCOMPARE(places::findCallLink(text), link);
+}
+
+void TestPlaces::callLinksAreTakenOut()
+{
+    QCOMPARE(places::withoutCallLinks(u"Room 4 https://zoom.us/j/1 https://example.com"_s),
+             u"Room 4 https://example.com"_s);
+    QCOMPARE(places::withoutCallLinks(u"https://meet.google.com/abc-defg-hij"_s), QString());
 }
 
 void TestPlaces::mapLinksFollowTheApp()

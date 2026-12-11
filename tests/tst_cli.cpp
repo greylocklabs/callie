@@ -145,6 +145,7 @@ private Q_SLOTS:
     void editSetsRemindersAndATimeZone();
     void editMovesToAnotherCalendar();
     void editVideoMakesAZoomMeetingWhenChosen();
+    void editVideoTakesACallsLink();
     void editAllDayEndsOnItsLastDay();
     void repeatIsForTheWholeSeries();
     void mistakesAreReportedNotMade();
@@ -646,6 +647,25 @@ void TestCli::editVideoMakesAZoomMeetingWhenChosen()
     QCOMPARE(edit(options), 0);
     QCOMPARE(named(u"Dentist"_s, QDate(2026, 10, 7)).location, where);
     m_commands->setZoom(nullptr);
+}
+
+void TestCli::editVideoTakesACallsLink()
+{
+    // A link of one's own goes in Where, replacing the one there, and off takes it out.
+    const QString id = u"sample-3-16-0-2026-10-07"_s;
+    const QString where = named(u"Dentist"_s, QDate(2026, 10, 7)).location;
+    EditOptions options;
+    options.callLink = QUrl(u"https://zoom.us/j/1"_s);
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, options, {}, done); }), 0);
+    QCOMPARE(named(u"Dentist"_s, QDate(2026, 10, 7)).location, where + u" https://zoom.us/j/1"_s);
+    options.callLink = QUrl(u"https://meet.jit.si/OurRoom"_s);
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, options, {}, done); }), 0);
+    QCOMPARE(named(u"Dentist"_s, QDate(2026, 10, 7)).location,
+             where + u" https://meet.jit.si/OurRoom"_s);
+    EditOptions off;
+    off.video = false;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, off, {}, done); }), 0);
+    QCOMPARE(named(u"Dentist"_s, QDate(2026, 10, 7)).location, where);
 }
 
 void TestCli::editAllDayEndsOnItsLastDay()

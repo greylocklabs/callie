@@ -1180,10 +1180,10 @@ void TuiState::submit()
             return;
         }
         // An unchanged field changes nothing; a title or a time cannot be left empty, but a
-        // place, the guests and notes can.
+        // place, the guests, the call and notes can.
         const Field which = field();
-        const bool clears =
-            which == Field::Where || which == Field::Guests || which == Field::Notes;
+        const bool clears = which == Field::Where || which == Field::Guests ||
+                            which == Field::Call || which == Field::Notes;
         if (text == fieldValue(*event, which) || (text.isEmpty() && !clears)) {
             Q_EMIT changed();
             return;
@@ -1226,8 +1226,23 @@ void TuiState::submit()
             break;
         }
         case Field::Notes: options.notes = text; break;
-        case Field::AllDay:
-        case Field::Call: break;
+        // A new call, none, or the link of one to join instead.
+        case Field::Call: {
+            const QString answer = text.toLower();
+            const QUrl link(text);
+            if (answer == u"yes" || answer == u"on") {
+                options.video = true;
+            } else if (text.isEmpty() || answer == u"no" || answer == u"off") {
+                options.video = false;
+            } else if (link.isValid() && (link.scheme() == u"https" || link.scheme() == u"http")) {
+                options.callLink = link;
+            } else {
+                say(tr("A call is yes, no, or a link such as https://zoom.us/j/123."), true);
+                return;
+            }
+            break;
+        }
+        case Field::AllDay: break;
         }
         // A calendar holds the whole series, so a move to another needs no question.
         if (which == Field::Calendar)
@@ -1399,8 +1414,9 @@ bool TuiState::pressEditing(const QString &key)
     } else if (key == u"k" || key == u"Up") {
         m_field = std::max(m_field - 1, 0);
     } else if (key == u"Enter" || key == u" ") {
-        // All day and the call switch rather than take a line.
-        if (field() == Field::AllDay || field() == Field::Call) {
+        // All day switches rather than take a line, and Space switches the call, whose line
+        // takes a link.
+        if (field() == Field::AllDay || (field() == Field::Call && key == u" ")) {
             EditOptions options;
             if (field() == Field::AllDay)
                 options.allDay = !event->allDay;
@@ -1411,7 +1427,10 @@ bool TuiState::pressEditing(const QString &key)
         }
         if (key == u" ")
             return false;
-        startTyping(Typing::Field, fieldValue(*event, field()));
+        // No call starts an empty line, for a link to be pasted.
+        startTyping(Typing::Field, field() == Field::Call && !hasCall(*event)
+                                       ? QString()
+                                       : fieldValue(*event, field()));
     } else if (key == u"u") {
         return pressBrowsing(key);
     } else {
@@ -1645,7 +1664,12 @@ QString TuiState::fieldValue(const Event &event, Field field) const
         }
         return guests.join(u", "_s);
     }
-    case Field::Call: return hasCall(event) ? tr("yes") : tr("no");
+    // Its link, as a link pasted in Where joins ahead of the calendar's own.
+    case Field::Call: {
+        const QUrl typed = places::findCallLink(event.location);
+        const QUrl link = typed.isValid() ? typed : event.conferenceUrl;
+        return link.isValid() ? link.toString() : hasCall(event) ? tr("yes") : tr("no");
+    }
     // Google's notes are HTML; they are typed as their text.
     case Field::Notes: return QTextDocumentFragment::fromHtml(event.description).toPlainText();
     }
@@ -1656,7 +1680,8 @@ bool TuiState::hasCall(const Event &event) const
 {
     const bool zoom =
         m_settings.videoCallService() == u"zoom" && !m_settings.zoomAccounts().isEmpty();
-    return event.conferenceUrl.isValid() || (zoom && Zoom::hasMeeting(event.location));
+    return event.conferenceUrl.isValid() || places::findCallLink(event.location).isValid() ||
+           (zoom && Zoom::hasMeeting(event.location));
 }
 
 void TuiState::addAndOpen(const QString &text)
