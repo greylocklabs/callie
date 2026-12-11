@@ -3,6 +3,20 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## 0.7.14 - 2026-12-11
+
+### New
+
+- Take a call's link in the terminal editor and edit --video
+
+### Fixed
+
+- Show event editor times on the clock settings chose
+- Take only a known call's link for the call
+- Shorten key help labels to fit 80 columns
+- Import invitations to google as copies without their people
+- Copy an import without its people only when google says why
+
 ## 0.7.13 - 2026-12-08
 
 ### Added

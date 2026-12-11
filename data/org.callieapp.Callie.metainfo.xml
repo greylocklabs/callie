@@ -42,6 +42,18 @@
   </categories>
 
   <releases>
+    <release version="0.7.14" date="2026-12-11">
+      <description>
+        <ul>
+          <li>Take a call's link in the terminal editor and edit --video</li>
+          <li>Show event editor times on the clock settings chose</li>
+          <li>Take only a known call's link for the call</li>
+          <li>Shorten key help labels to fit 80 columns</li>
+          <li>Import invitations to google as copies without their people</li>
+          <li>Copy an import without its people only when google says why</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.13" date="2026-12-08">
       <description>
         <ul>

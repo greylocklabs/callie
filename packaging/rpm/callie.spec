@@ -1,5 +1,5 @@
 Name:           callie
-Version:        0.7.13
+Version:        0.7.14
 Release:        1%{?dist}
 Summary:        An elegant calendar for Linux
 
@@ -67,6 +67,9 @@ appstream-util validate-relax --nonet \
 %{_datadir}/callie/
 
 %changelog
+* Fri Dec 11 2026 Lara Kelley <hello@greylocklabs.org> - 0.7.14-1
+- Update to 0.7.14
+
 * Tue Dec 08 2026 Lara Kelley <hello@greylocklabs.org> - 0.7.13-1
 - Update to 0.7.13
 
