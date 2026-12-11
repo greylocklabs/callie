@@ -53,6 +53,9 @@ struct EditOptions
 [[nodiscard]] std::optional<QList<int>> remindersOf(const QString &text);
 /// `minutes` as remindersOf() reads them back: "10m, 1h", or "none".
 [[nodiscard]] QString remindersText(const QList<int> &minutes);
+/// Reads a call as edit takes one into `options`: on or yes for a new call, off, no or nothing
+/// for none, or the link of a call to join. False for anything else, as a link to no call.
+[[nodiscard]] bool readCall(const QString &text, EditOptions &options);
 
 /// The event commands, on any calendar source, so they can be tried on
 /// sample data. Each writes what it found to `out` and problems to `err`,

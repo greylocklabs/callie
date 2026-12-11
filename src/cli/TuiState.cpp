@@ -1227,21 +1227,12 @@ void TuiState::submit()
         }
         case Field::Notes: options.notes = text; break;
         // A new call, none, or the link of one to join instead.
-        case Field::Call: {
-            const QString answer = text.toLower();
-            const QUrl link(text);
-            if (answer == u"yes" || answer == u"on") {
-                options.video = true;
-            } else if (text.isEmpty() || answer == u"no" || answer == u"off") {
-                options.video = false;
-            } else if (link.isValid() && (link.scheme() == u"https" || link.scheme() == u"http")) {
-                options.callLink = link;
-            } else {
-                say(tr("A call is yes, no, or a link such as https://zoom.us/j/123."), true);
+        case Field::Call:
+            if (!readCall(text, options)) {
+                say(tr("A call is yes, no, or a call's link such as https://zoom.us/j/123."), true);
                 return;
             }
             break;
-        }
         case Field::AllDay: break;
         }
         // A calendar holds the whole series, so a move to another needs no question.
