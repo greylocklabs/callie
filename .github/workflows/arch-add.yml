@@ -81,7 +81,16 @@ jobs:
           PACKAGES: ${{ inputs.packages }}
         run: |
           shopt -s nullglob
-          files=(pkg/*.pkg.tar.zst)
+          # A package the release already has is left as it is.
+          have="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')"
+          files=()
+          for file in pkg/*.pkg.tar.zst; do
+            if grep -qxF "$(basename "$file")" <<<"$have"; then
+              echo "$(basename "$file") is already on $TAG"
+            else
+              files+=("$file")
+            fi
+          done
           if [ ${#files[@]} -gt 0 ]; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"
           fi
