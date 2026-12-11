@@ -460,15 +460,16 @@ void TestTui::drawsInTheTheme()
     };
     QVERIFY(column(u"Shift+Tab"_s, u"Previous view"_s) > 9);
     QCOMPARE(column(u"Tab"_s, u"Next view"_s), column(u"Shift+Tab"_s, u"Previous view"_s));
-    bool inside = false;
+    qsizetype from = -1;
+    qsizetype to = -1;
     for (const QString &line : lines) {
-        if (line.contains(u"╭ Keys"_s))
-            inside = true;
-        if (!inside)
+        if (line.contains(u"╭ Keys"_s)) {
+            from = line.indexOf(u'╭');
+            to = line.indexOf(u'╮');
+        }
+        if (from < 0)
             continue;
         // Within the window, only its own two side borders, and no tails on its top or bottom.
-        const qsizetype from = line.indexOf(QRegularExpression(u"[╭│╰]"_s));
-        const qsizetype to = line.lastIndexOf(QRegularExpression(u"[╮│╯]"_s));
         const QString window = line.mid(from, to - from + 1);
         QVERIFY2(!window.contains(u"┬"_s) && !window.contains(u"┴"_s), qPrintable(window));
         QVERIFY2(window.count(u'│') <= 2, qPrintable(window));
@@ -1340,7 +1341,8 @@ void TestTui::sharesTheAppsKeys()
     const QString drawn = renderTui(*m_state, *m_settings, Palette::forTheme({}), 80, 24);
     for (const QString &shown :
          {u": i"_s, u": w"_s, u"Next event"_s, u"Quit"_s, u"Duplicate the event"_s,
-          u"Grid view or list view"_s, u"Go to a date"_s})
+          u"Grid view or list view"_s, u"Go to a date"_s, u"Previous week"_s, u"Command line"_s,
+          u"All release notes"_s})
         QVERIFY2(drawn.contains(shown), qPrintable(shown + u"\n"_s + drawn));
     m_state->press(u"Escape"_s);
     m_state->press(u"Enter"_s);
