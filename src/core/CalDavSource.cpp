@@ -35,10 +35,45 @@ QString slug(const QString &text)
     return name.isEmpty() ? u"calendar"_s : name;
 }
 
+/// A calendar's address as the server writes it, to match a folder with its
+/// calendar when servers spell the same address more than one way.
+QString addressKey(const QUrl &url)
+{
+    QString path = url.path(QUrl::FullyDecoded);
+    while (path.endsWith(u'/'))
+        path.chop(1);
+    return url.host() + path;
+}
+
+/// The tag a listing gave for a calendar, which changes with anything in it:
+/// the sync token where the server keeps one, else its content tag.
+QString tagFor(const QUrl &calendar, const QList<DavCalendar> &calendars)
+{
+    const QString key = addressKey(calendar);
+    const auto found = std::ranges::find_if(
+        calendars, [&key](const DavCalendar &each) { return addressKey(each.url) == key; });
+    if (found == calendars.cend())
+        return {};
+    return found->syncToken.isEmpty() ? found->ctag : found->syncToken;
+}
+
+/// How many of an account's calendars are read at once. Gateways such as
+/// DavMail answer one request at a time and slowly, so a few go together,
+/// but not all: a modest bound keeps the server comfortable.
+constexpr int kParallelFolders = 3;
+
+/// How often a folder is read even when its tag says nothing changed. A tag
+/// can fail to move, as DavMail's own, with second granularity, does.
+constexpr qint64 kFullReadSecs = 6 * 60 * 60;
+
 bool writeJson(const QString &path, const QJsonObject &json)
 {
-    QSaveFile file(path);
     const QByteArray data = QJsonDocument(json).toJson();
+    // Rewriting makes the folder watcher report a change that never happened.
+    QFile kept(path);
+    if (kept.open(QIODevice::ReadOnly) && kept.readAll() == data)
+        return true;
+    QSaveFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
@@ -57,8 +92,12 @@ QString readText(const QString &path)
 
 void writeMeta(const QString &path, const QString &value)
 {
-    QSaveFile file(path);
     const QByteArray data = value.toUtf8() + '\n';
+    // Rewriting makes the folder watcher report a change that never happened.
+    QFile kept(path);
+    if (kept.open(QIODevice::ReadOnly) && kept.readAll() == data)
+        return;
+    QSaveFile file(path);
     if (file.open(QIODevice::WriteOnly) && file.write(data) == data.size())
         file.commit();
 }
@@ -165,6 +204,7 @@ bool CalDavSource::forget(const QString &accountId, QString *error)
     }
     m_accounts.removeIf([&accountId](const Account &account) { return account.id == accountId; });
     stop(accountId);
+    m_started.remove(accountId);
     scan();
     return true;
 }
@@ -217,9 +257,26 @@ void CalDavSource::stop(const QString &accountId)
 void CalDavSource::refresh()
 {
     scan();
-    for (const Account &account : std::as_const(m_accounts))
+    for (const Account &account : std::as_const(m_accounts)) {
+        // A round under way has just seen the server, so only changes made
+        // here while it runs are worth another round behind it.
+        if (m_running.contains(account.id) && !hasWaiting(account.id))
+            continue;
         sync(account);
-    VdirSource::refresh();
+    }
+}
+
+bool CalDavSource::hasWaiting(const QString &accountId) const
+{
+    for (const Folder &folder : folders()) {
+        if (folder.account != accountId)
+            continue;
+        const State state = readState(folder.path);
+        // A calendar gone from the server keeps its changes without ever sending them.
+        if (!state.gone && (!state.pending.isEmpty() || state.look != 0))
+            return true;
+    }
+    return false;
 }
 
 bool CalDavSource::setLook(const QString &calendarId, const QString &name, const QColor &color,
@@ -441,6 +498,10 @@ void CalDavSource::sync(const Account &account)
     if (!m_network || !m_tokens)
         return;
     m_running.insert(account.id);
+    QElapsedTimer started;
+    started.start();
+    m_started.insert(account.id, started);
+    qCInfo(lcSync) << "syncing" << account.id;
     Q_EMIT statusChanged();
     const QPointer<CalDavSource> self(this);
     signIn(account, [self, account](CalDavClient *client, const QString &signInError) {
@@ -473,7 +534,7 @@ void CalDavSource::sync(const Account &account)
                 if (folder.account == account.id && !readState(folder.path).gone)
                     mine.append(folder);
             }
-            self->syncFolders(account, mine, problems);
+            self->syncFolders(account, calendars, mine, problems);
         };
         // New names and colors go first, so the listing has them.
         if (state.home.isValid()) {
@@ -515,21 +576,14 @@ void CalDavSource::sync(const Account &account)
 QStringList CalDavSource::updateCalendars(const Account &account,
                                           const QList<DavCalendar> &calendars)
 {
-    // Compared by path, since servers write the same address more than one way.
-    const auto same = [](const QUrl &url) {
-        QString path = url.path(QUrl::FullyDecoded);
-        while (path.endsWith(u'/'))
-            path.chop(1);
-        return url.host() + path;
-    };
     const QString path = accountPath(account.id);
     const QDir dir(path);
     QHash<QString, QString> byUrl;
     for (const QString &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-        byUrl.insert(same(readState(dir.filePath(name)).url), dir.filePath(name));
+        byUrl.insert(addressKey(readState(dir.filePath(name)).url), dir.filePath(name));
     QSet<QString> seen;
     for (const DavCalendar &calendar : calendars) {
-        QString folder = byUrl.value(same(calendar.url));
+        QString folder = byUrl.value(addressKey(calendar.url));
         if (folder.isEmpty()) {
             const QString base = slug(calendar.url.path(QUrl::FullyDecoded).section(u'/', -2, -2));
             QString name = base;
@@ -573,29 +627,86 @@ QStringList CalDavSource::updateCalendars(const Account &account,
     return problems;
 }
 
-void CalDavSource::syncFolders(const Account &account, QList<Folder> folders, QStringList errors)
+void CalDavSource::syncFolders(const Account &account, const QList<DavCalendar> &calendars,
+                               QList<Folder> folders, QStringList errors)
 {
     CalDavClient *client = m_clients.value(account.id);
     if (folders.isEmpty() || !client) {
         finish(account, errors.join(u'\n'));
         return;
     }
-    const Folder folder = folders.takeFirst();
-    const QPointer<CalDavSource> self(this);
-    push(client, folder, [self, client, account, folder, folders, errors](const QString &pushed) {
-        if (!self)
+    const auto round = std::make_shared<Round>();
+    round->todo = std::move(folders);
+    round->calendars = calendars;
+    round->errors = std::move(errors);
+    // A few folders at a time, each lane taking the next one when its own is done.
+    // The count is kept here because the lanes count down as they finish.
+    const int lanes = std::min(kParallelFolders, int(round->todo.size()));
+    round->lanes = lanes;
+    for (int lane = 0; lane < lanes; ++lane)
+        syncNextFolder(account, round, client);
+}
+
+void CalDavSource::syncNextFolder(const Account &account, const std::shared_ptr<Round> &round,
+                                  CalDavClient *client)
+{
+    for (;;) {
+        if (round->todo.isEmpty()) {
+            if (--round->lanes == 0) {
+                const auto started = m_started.constFind(account.id);
+                qCInfo(lcSync).noquote()
+                    << QStringLiteral("%1: checked %2 calendars, read %3, in %4 ms")
+                           .arg(account.id)
+                           .arg(round->checked)
+                           .arg(round->read)
+                           .arg(started == m_started.cend() ? 0 : started->elapsed());
+                finish(account, round->errors.join(u'\n'));
+            }
             return;
-        self->pull(client, folder,
-                   [self, account, folders, errors, pushed](const QString &pulled) mutable {
-                       if (!self)
-                           return;
-                       for (const QString &error : {pushed, pulled}) {
-                           if (!error.isEmpty() && !errors.contains(error))
-                               errors << error;
-                       }
-                       self->syncFolders(account, folders, errors);
-                   });
-    });
+        }
+        const Folder folder = round->todo.takeFirst();
+        ++round->checked;
+        const State state = readState(folder.path);
+        const QString tag = tagFor(state.url, round->calendars);
+        // Nothing waits to go up, and the listing's tag is the one the folder
+        // was read under, so the server has nothing new. Every six hours it is
+        // read anyway: a tag can fail to move, as DavMail's own does.
+        const bool due = !state.pulledAt.isValid() ||
+                         state.pulledAt.addSecs(kFullReadSecs) <= QDateTime::currentDateTimeUtc();
+        if (state.pending.isEmpty() && !tag.isEmpty() && state.listTag == tag && !due)
+            continue;
+        const QPointer<CalDavSource> self(this);
+        push(client, folder, [self, account, round, client, folder, tag](const QString &pushed) {
+            if (!self)
+                return;
+            self->pull(client, folder,
+                       [self, account, round, client, folder, tag, pushed](const QString &pulled) {
+                           if (!self)
+                               return;
+                           if (pulled.isEmpty()) {
+                               self->recordPull(folder, tag);
+                               ++round->read;
+                           }
+                           for (const QString &error : {pushed, pulled}) {
+                               if (!error.isEmpty() && !round->errors.contains(error))
+                                   round->errors << error;
+                           }
+                           self->syncNextFolder(account, round, client);
+                       });
+        });
+        return;
+    }
+}
+
+void CalDavSource::recordPull(const Folder &folder, const QString &tag)
+{
+    // With no tag there is nothing to compare against next time, so nothing to keep.
+    if (tag.isEmpty())
+        return;
+    State state = readState(folder.path);
+    state.listTag = tag;
+    state.pulledAt = QDateTime::currentDateTimeUtc();
+    writeState(folder.path, state);
 }
 
 void CalDavSource::sendLooks(CalDavClient *client, QList<Folder> folders, QStringList errors,
@@ -769,7 +880,8 @@ void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
 {
     const State state = readState(folder.path);
     const QPointer<CalDavSource> self(this);
-    // For servers without sync tokens: what differs from the versions kept.
+    // For servers without sync tokens: every version there is, with apply
+    // picking out what differs from the versions kept.
     const auto byVersions = [self, client, folder, done] {
         const State state = readState(folder.path);
         client->list(state.url, [self, client, folder, done](const QList<DavItem> &items,
@@ -781,22 +893,15 @@ void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
                 return;
             }
             const State state = readState(folder.path);
-            QHash<QString, QString> kept;
-            for (const Remote &remote : state.files)
-                kept.insert(remote.href.toString(), remote.etag);
-            QList<DavItem> changed;
             QSet<QString> there;
-            for (const DavItem &item : items) {
+            for (const DavItem &item : items)
                 there.insert(item.href.toString());
-                if (kept.value(item.href.toString()) != item.etag || item.etag.isEmpty())
-                    changed << item;
-            }
             QList<QUrl> removed;
             for (const Remote &remote : state.files) {
                 if (!there.contains(remote.href.toString()))
                     removed << remote.href;
             }
-            self->apply(client, folder, changed, removed, {}, false, done);
+            self->apply(client, folder, items, removed, {}, false, done);
         });
     };
     client->changes(state.url, state.syncToken,
@@ -843,14 +948,17 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                 removed << remote.href;
         }
     }
-    // Changes not sent yet stay as they are until they go.
-    const auto waiting = [&state, &fileOf](const QUrl &href) {
-        return state.pending.contains(fileOf.value(href.toString(), fileNameOf(href)));
-    };
+    // Changes not sent yet stay as they are until they go, and what is kept
+    // here at the same version, still on disk, needs nothing: a server that
+    // lists everything, as DavMail does, is then not fetched in full again.
     QList<QUrl> wanted;
     for (const DavItem &item : changed) {
-        if (!waiting(item.href))
-            wanted << item.href;
+        const QString fileName = fileOf.value(item.href.toString(), fileNameOf(item.href));
+        const Remote kept = state.files.value(fileName);
+        if (!state.pending.contains(fileName) && !item.etag.isEmpty() && kept.etag == item.etag &&
+            QFile::exists(folder.path + u'/' + fileName))
+            continue;
+        wanted << item.href;
     }
     const QPointer<CalDavSource> self(this);
     client->fetch(state.url, wanted,
@@ -884,6 +992,8 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                       writeState(folder.path, state);
                       if (!items.isEmpty() || !removed.isEmpty())
                           Q_EMIT self->changed();
+                      if (!items.isEmpty())
+                          qCInfo(lcSync) << "fetched" << items.size() << "events from" << folder.id;
                       done(problem);
                   });
 }
@@ -1000,6 +1110,8 @@ CalDavSource::State CalDavSource::readState(const QString &folder)
     state.writable = json[u"writable"].toBool(true);
     state.gone = json[u"gone"].toBool();
     state.syncToken = json[u"syncToken"].toString();
+    state.listTag = json[u"listTag"].toString();
+    state.pulledAt = QDateTime::fromString(json[u"pulledAt"].toString(), Qt::ISODate);
     state.look = json[u"look"].toInteger();
     state.lookName = json[u"lookName"].toBool();
     state.lookColor = json[u"lookColor"].toBool();
@@ -1028,6 +1140,8 @@ void CalDavSource::writeState(const QString &folder, const State &state)
                                            {u"writable"_s, state.writable},
                                            {u"gone"_s, state.gone},
                                            {u"syncToken"_s, state.syncToken},
+                                           {u"listTag"_s, state.listTag},
+                                           {u"pulledAt"_s, state.pulledAt.toString(Qt::ISODate)},
                                            {u"files"_s, files},
                                            {u"pending"_s, pending},
                                            {u"look"_s, state.look},

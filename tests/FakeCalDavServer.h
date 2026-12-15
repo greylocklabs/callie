@@ -63,6 +63,10 @@ public:
     bool syncTokens = true;
     /// On, every token given is one the server no longer knows.
     bool forgetTokens = false;
+    /// On, sync-collection answers with every item and no token to keep, and
+    /// the listing offers no tag either, as with servers that never took to
+    /// RFC 6578 (DavMail answers so).
+    bool fullListings = false;
     /// Paths that send requests elsewhere, as Location headers.
     QHash<QByteArray, QByteArray> redirects;
     /// Paths answered without signing in, with a multistatus body.
@@ -150,8 +154,9 @@ private:
                                   "<d:current-user-privilege-set><d:privilege><d:read/>"
                                   "</d:privilege>" +
                                   (it->writable ? "<d:privilege><d:write/></d:privilege>" : "") +
-                                  "</d:current-user-privilege-set><d:sync-token>" + token() +
-                                  "</d:sync-token>");
+                                  "</d:current-user-privilege-set>" +
+                                  (fullListings ? QByteArray()
+                                                : "<d:sync-token>" + token() + "</d:sync-token>"));
             return xml(body);
         }
         if (request.method == "MKCALENDAR" ||
@@ -259,6 +264,13 @@ private:
             return xml(out);
         }
         if (request.method == "REPORT" && body.contains("sync-collection")) {
+            if (fullListings) {
+                // As servers with no token to keep: every item, with its version.
+                QByteArray out;
+                for (auto it = calendar.items.cbegin(); it != calendar.items.cend(); ++it)
+                    out += response(it.key(), "<d:getetag>" + it->etag + "</d:getetag>");
+                return xml(out);
+            }
             if (!syncTokens)
                 return {403, "", {}, "text/plain"};
             // As strict servers do: RFC 6578 allows only depth 0.
