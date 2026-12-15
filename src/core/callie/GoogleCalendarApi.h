@@ -46,6 +46,9 @@ struct GoogleCalendar
     /// Minutes before an event that the calendar reminds by default, for events
     /// that use its defaults. Only on-screen ("popup") reminders count.
     QList<int> defaultReminders;
+
+    /// In list order, since the order is shown to the user.
+    bool operator==(const GoogleCalendar &) const = default;
 };
 
 /// Either a date for all-day events or a date-time. `timeZone` is the IANA zone
