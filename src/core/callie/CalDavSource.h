@@ -3,11 +3,14 @@
 #include "CalDavClient.h"
 #include "VdirSource.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QSet>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <memory>
 
 class QNetworkAccessManager;
 
@@ -67,6 +70,8 @@ public:
     void removeCalendar(const QString &calendarId, std::function<void(const QString &)> done);
 
     /// Sends what is waiting and brings down what changed, for every account.
+    /// One that is already under way is left to finish; only changes made
+    /// here meanwhile are worth another round behind it.
     void refresh() override;
 
     [[nodiscard]] bool syncing() const override { return !m_running.isEmpty(); }
@@ -105,6 +110,13 @@ private:
         /// and no longer synced.
         bool gone = false;
         QString syncToken;
+        /// The tag the listing gave for the calendar when it was last read
+        /// from the server, so the next listing can tell whether anything
+        /// changed without reading it again.
+        QString listTag;
+        /// When the folder was last read from the server, which bounds how
+        /// long a matching tag is trusted to mean nothing changed.
+        QDateTime pulledAt;
         QHash<QString, Remote> files;
         QHash<QString, Waiting> pending;
         /// A new name or color not sent yet, as the `seq` it was given, and
@@ -113,6 +125,17 @@ private:
         bool lookName = false;
         bool lookColor = false;
         qint64 seq = 0;
+    };
+    /// One account's round of folder work, shared by the lanes that carry it out.
+    struct Round
+    {
+        QList<Folder> todo;
+        QList<DavCalendar> calendars;
+        QStringList errors;
+        /// Lanes still to finish; the last one ends the round.
+        int lanes = 0;
+        int checked = 0;
+        int read = 0;
     };
     /// What is kept about an account beside its calendars.
     struct AccountState
@@ -139,10 +162,21 @@ private:
     void scan();
     void sync(const Account &account);
     void finish(const Account &account, const QString &error);
+    /// Whether an account has changes or looks not sent yet, which are worth
+    /// a round even while one is under way.
+    [[nodiscard]] bool hasWaiting(const QString &accountId) const;
     /// Makes the folders match the server's calendars; returns what the user
     /// should hear about, such as a calendar gone with changes not sent.
     QStringList updateCalendars(const Account &account, const QList<DavCalendar> &calendars);
-    void syncFolders(const Account &account, QList<Folder> folders, QStringList errors);
+    void syncFolders(const Account &account, const QList<DavCalendar> &calendars,
+                     QList<Folder> folders, QStringList errors);
+    /// Reads the next folder that needs it, or ends the round when the lanes
+    /// have taken them all.
+    void syncNextFolder(const Account &account, const std::shared_ptr<Round> &round,
+                        CalDavClient *client);
+    /// Keeps the tag a folder was read under, so the next listing can tell
+    /// whether anything changed. Nothing is kept for a server with no tag.
+    void recordPull(const Folder &folder, const QString &tag);
     /// Sends the names and colors changed in `folders`, then calls `done`
     /// with what went wrong.
     void sendLooks(CalDavClient *client, QList<Folder> folders, QStringList errors,
@@ -173,6 +207,8 @@ private:
     /// Accounts syncing, and those asked to sync again once they finish.
     QSet<QString> m_running;
     QSet<QString> m_again;
+    /// When each account's round started, for the log line that ends it.
+    QHash<QString, QElapsedTimer> m_started;
     /// Accounts whose calendars are being made or deleted, and the changes
     /// waiting for a sync to finish.
     QSet<QString> m_changing;

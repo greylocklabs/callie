@@ -5,6 +5,9 @@
 #include "callie/Settings.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -22,12 +25,17 @@ private Q_SLOTS:
     void firstSyncBringsCalendarsDown();
     void changesGoUpAndComeDown();
     void serversWithoutTokensCompareVersions();
+    void aServerThatListsEverythingIsNotReadInFullAgain();
     void theServersVersionWinsAConflict();
     void changesWaitWhileTheServerIsDown();
+    void oneCalendarFailingKeepsTheOthers();
     void wrongPasswordsSaySo();
     void aForgottenTokenStartsOver();
+    void anUnchangedCalendarIsLeftAlone();
+    void anUnchangedCalendarIsReadEverySoOften();
     void busyOrSignedOutServersKeepTheChange();
     void aChangeMadeWhileOneGoesUpGoesToo();
+    void aRefreshWhileOneRunsWaitsForTheNextTimer();
     void removingAnAccountStopsItsSync();
     void aCalendarGoneKeepsChangesNotSent();
     void anotherServerStartsAfresh();
@@ -52,6 +60,10 @@ private:
     void sync();
     [[nodiscard]] QList<Event> week() const;
     [[nodiscard]] QString calendarId(const QString &name) const;
+    /// How many requests matched, for what a round should and should not send.
+    [[nodiscard]] qsizetype countRequests(const QByteArray &method,
+                                          const QByteArray &bodyContains = {},
+                                          const QByteArray &target = {}) const;
 
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<FakeCalDavServer> m_server;
@@ -115,6 +127,22 @@ QString TestCalDavSource::calendarId(const QString &name) const
             return calendar.id;
     }
     return {};
+}
+
+qsizetype TestCalDavSource::countRequests(const QByteArray &method, const QByteArray &bodyContains,
+                                          const QByteArray &target) const
+{
+    qsizetype count = 0;
+    for (const FakeHttpServer::Request &request : m_server->server.requests) {
+        if (request.method != method)
+            continue;
+        if (!target.isEmpty() && request.target != target)
+            continue;
+        if (!bodyContains.isEmpty() && !request.body.contains(bodyContains))
+            continue;
+        ++count;
+    }
+    return count;
 }
 
 void TestCalDavSource::firstSyncBringsCalendarsDown()
@@ -199,6 +227,31 @@ void TestCalDavSource::serversWithoutTokensCompareVersions()
     QCOMPARE(week().size(), 1);
 }
 
+void TestCalDavSource::aServerThatListsEverythingIsNotReadInFullAgain()
+{
+    m_server->fullListings = true;
+    sync();
+    QCOMPARE(week().size(), 1);
+
+    // Nothing changed: nothing is fetched, no copy is touched, nothing reloads.
+    const QString lunch = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(lunch).lastModified();
+    const qsizetype fetches = countRequests("REPORT", "calendar-multiget");
+    QTest::qWait(400); // had anything been written, the watcher would say so by now
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+    sync();
+    QTest::qWait(400);
+    QCOMPARE(countRequests("REPORT", "calendar-multiget"), fetches);
+    QCOMPARE(QFileInfo(lunch).lastModified(), written);
+    QCOMPARE(changed.size(), 0);
+
+    // Changed elsewhere, and only that one is read.
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QCOMPARE(countRequests("REPORT", "calendar-multiget"), fetches + 1);
+    QCOMPARE(week().size(), 2);
+}
+
 void TestCalDavSource::theServersVersionWinsAConflict()
 {
     sync();
@@ -246,6 +299,23 @@ void TestCalDavSource::changesWaitWhileTheServerIsDown()
                 .data.contains("T130000Z"));
 }
 
+void TestCalDavSource::oneCalendarFailingKeepsTheOthers()
+{
+    sync();
+    // The shared calendar cannot be reached at all; Work reads as ever.
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.target == FakeCalDavServer::calendarPath("shared"))
+            return FakeHttpServer::Reply{503, "busy", {}, "text/plain"};
+        return up(request);
+    };
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QVERIFY2(!m_source->lastError().isEmpty(), qPrintable(m_source->lastError()));
+    QCOMPARE(week().size(), 2);
+    QCOMPARE(countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work")), 2);
+}
+
 void TestCalDavSource::wrongPasswordsSaySo()
 {
     m_tokens->secrets.insert(u"me@example.com"_s, u"guess"_s);
@@ -267,6 +337,57 @@ void TestCalDavSource::aForgottenTokenStartsOver()
     sync();
     QVERIFY2(m_source->lastError().isEmpty(), qPrintable(m_source->lastError()));
     QVERIFY(week().isEmpty());
+}
+
+void TestCalDavSource::anUnchangedCalendarIsLeftAlone()
+{
+    sync();
+    const auto workReads = [this] {
+        return countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work"));
+    };
+    QCOMPARE(workReads(), 1);
+
+    // The listing's tag is the one it was read under, so it is left alone.
+    QTest::qWait(400);
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+    sync();
+    QTest::qWait(400);
+    QCOMPARE(workReads(), 1);
+    QCOMPARE(changed.size(), 0);
+
+    // A change elsewhere moves the tag, and it is read again.
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QCOMPARE(workReads(), 2);
+    QCOMPARE(week().size(), 2);
+}
+
+void TestCalDavSource::anUnchangedCalendarIsReadEverySoOften()
+{
+    sync();
+    const auto workReads = [this] {
+        return countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work"));
+    };
+    QCOMPARE(workReads(), 1);
+
+    // The last read, a week ago: the tag still matches, but it is due.
+    const QString statePath = m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s);
+    QFile stateFile(statePath);
+    QVERIFY(stateFile.open(QIODevice::ReadOnly));
+    QJsonObject state = QJsonDocument::fromJson(stateFile.readAll()).object();
+    stateFile.close();
+    state.insert(u"pulledAt"_s,
+                 QDateTime::currentDateTimeUtc().addSecs(-7 * 24 * 3600).toString(Qt::ISODate));
+    QVERIFY(stateFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    stateFile.write(QJsonDocument(state).toJson());
+    stateFile.close();
+
+    sync();
+    QCOMPARE(workReads(), 2);
+
+    // The fresh timestamp holds the next rounds to their skip.
+    sync();
+    QCOMPARE(workReads(), 2);
 }
 
 void TestCalDavSource::busyOrSignedOutServersKeepTheChange()
@@ -324,6 +445,29 @@ void TestCalDavSource::aChangeMadeWhileOneGoesUpGoesToo()
     QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
                 .items.value("/dav/calendars/me/work/lunch.ics")
                 .data.contains("T140000Z"));
+}
+
+void TestCalDavSource::aRefreshWhileOneRunsWaitsForTheNextTimer()
+{
+    sync();
+    const auto up = m_server->server.replier;
+    qsizetype listings = 0;
+    bool asked = false;
+    m_server->server.replier = [&](const FakeHttpServer::Request &request) {
+        if (request.method == "PROPFIND" && request.target == m_server->homeHref) {
+            ++listings;
+            // As the five-minute timer does: asked again while one runs.
+            if (!std::exchange(asked, true))
+                m_source->refresh();
+        }
+        return up(request);
+    };
+    QSignalSpy synced(m_source.get(), &CalDavSource::synced);
+    m_source->refresh();
+    QVERIFY(synced.wait(5000));
+    // A round queued behind this one would list the calendars once more.
+    QTest::qWait(400);
+    QCOMPARE(listings, 1);
 }
 
 void TestCalDavSource::removingAnAccountStopsItsSync()
