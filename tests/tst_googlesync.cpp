@@ -109,6 +109,7 @@ private Q_SLOTS:
     void concurrentSyncsShareOneRun();
     void removedCalendarIsDropped();
     void calendarListChangeIsSignalled();
+    void aQuietSyncAnnouncesNothing();
     void outcomesAreRecorded();
     void forgottenAccountStoresNothing();
     void settingsAreReadOnceARun();
@@ -376,12 +377,30 @@ void TestGoogleSync::removedCalendarIsDropped()
 
 void TestGoogleSync::calendarListChangeIsSignalled()
 {
-    m_google->responses[u"/v3/users/me/calendarList"_s] = {{200, R"({"items":[]})"}};
+    m_google->on(u"calendars/me%40example.com/events"_s, 200, events("", "me-1"));
+    m_google->on(u"calendars/team/events"_s, 200, events("", "team-1"));
+    QCOMPARE(runSync(), QStringList());
+    // Team is dropped from the list: what kept it must hear about it.
+    m_google->responses[u"/v3/users/me/calendarList"_s] = {
+        {200, R"({"items":[{"id":"me@example.com","summary":"Me"}]})"}};
     QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
 
     QCOMPARE(runSync(), QStringList());
 
     QCOMPARE(changed.size(), 1);
+}
+
+void TestGoogleSync::aQuietSyncAnnouncesNothing()
+{
+    m_google->on(u"calendars/me%40example.com/events"_s, 200, events("", "me-1"));
+    m_google->on(u"calendars/team/events"_s, 200, events("", "team-1"));
+    QCOMPARE(runSync(), QStringList());
+    // The list as it was, and no events changed: nothing to read again.
+    QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
+
+    QCOMPARE(runSync(), QStringList());
+
+    QCOMPARE(changed.size(), 0);
 }
 
 void TestGoogleSync::outcomesAreRecorded()
