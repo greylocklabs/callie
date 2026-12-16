@@ -109,6 +109,7 @@ private Q_SLOTS:
     void concurrentSyncsShareOneRun();
     void removedCalendarIsDropped();
     void calendarListChangeIsSignalled();
+    void aCalendarReorderIsSignalledOnce();
     void aQuietSyncAnnouncesNothing();
     void outcomesAreRecorded();
     void forgottenAccountStoresNothing();
@@ -388,6 +389,29 @@ void TestGoogleSync::calendarListChangeIsSignalled()
     QCOMPARE(runSync(), QStringList());
 
     QCOMPARE(changed.size(), 1);
+}
+
+void TestGoogleSync::aCalendarReorderIsSignalledOnce()
+{
+    syncOnce();
+    const QString mineToken = m_cache->syncToken(kAccount, kAccount.id);
+    const QString teamToken = m_cache->syncToken(kAccount, u"team"_s);
+    m_google->responses[u"/v3/users/me/calendarList"_s] = {
+        {200,
+         R"({"items":[{"id":"team","summary":"Team"},{"id":"me@example.com","summary":"Me"}]})"}};
+    QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
+
+    QCOMPARE(runSync(), QStringList());
+    QCOMPARE(changed.size(), 1);
+    const QList<GoogleCalendar> stored = m_cache->calendars(kAccount);
+    QCOMPARE(stored.at(0).id, u"team"_s);
+    QCOMPARE(stored.at(1).id, kAccount.id);
+
+    // The cache adopted the order, so the same answer is quiet next time.
+    QCOMPARE(runSync(), QStringList());
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(m_cache->syncToken(kAccount, kAccount.id), mineToken);
+    QCOMPARE(m_cache->syncToken(kAccount, u"team"_s), teamToken);
 }
 
 void TestGoogleSync::aQuietSyncAnnouncesNothing()

@@ -250,8 +250,16 @@ bool GoogleCache::setCalendars(const Account &account, const QList<GoogleCalenda
         return fail(db.lastError().text());
 
     const QString key = accountKey(account);
+    QStringList previous;
+    QSqlQuery ordered(db);
+    ordered.prepare(QStringLiteral("SELECT id FROM calendars WHERE account = ? ORDER BY rowid"));
+    ordered.addBindValue(key);
+    bool ok = ordered.exec();
+    if (!ok)
+        fail(ordered.lastError().text());
+    while (ordered.next())
+        previous.append(ordered.value(0).toString());
     QStringList keep;
-    bool ok = true;
     QSqlQuery upsert(db);
     upsert.prepare(QStringLiteral(
         "INSERT INTO calendars (account, id, summary, time_zone, color, access_role, is_primary, "
@@ -301,6 +309,25 @@ bool GoogleCache::setCalendars(const Account &account, const QList<GoogleCalenda
                 if (ok && !remove.exec())
                     ok = fail(remove.lastError().text());
             }
+        }
+    }
+    if (ok && previous != keep) {
+        // Row order is what the models see. Fresh rowids adopt Google's order
+        // without deleting the calendars' events or their sync tokens.
+        QSqlQuery last(db);
+        if (!last.exec(QStringLiteral("SELECT COALESCE(MAX(rowid), 0) FROM calendars")) ||
+            !last.next()) {
+            ok = fail(last.lastError().text());
+        }
+        qint64 rowid = last.value(0).toLongLong();
+        QSqlQuery move(db);
+        move.prepare(QStringLiteral("UPDATE calendars SET rowid = ? WHERE account = ? AND id = ?"));
+        for (const QString &id : std::as_const(keep)) {
+            move.bindValue(0, ++rowid);
+            move.bindValue(1, key);
+            move.bindValue(2, id);
+            if (ok && !move.exec())
+                ok = fail(move.lastError().text());
         }
     }
 
