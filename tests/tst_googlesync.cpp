@@ -767,9 +767,16 @@ void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
     QTRY_COMPARE(count, 1);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 2);
-    const QByteArray retried = m_apiServer->requests.last().body;
-    QVERIFY(retried.contains("visit"));
-    QVERIFY(!retried.contains("organizer"));
+    // The last import, not merely the last request: a contacts read can land
+    // between the retry and here.
+    const auto &all = m_apiServer->requests;
+    const auto retried =
+        std::find_if(all.crbegin(), all.crend(), [](const FakeHttpServer::Request &request) {
+            return request.target.contains("events/import");
+        });
+    QVERIFY(retried != all.crend());
+    QVERIFY(retried->body.contains("visit"));
+    QVERIFY(!retried->body.contains("organizer"));
 
     // Turned down for any other reason, as a rate limit, it keeps its people and says why.
     m_google->responses.clear();
