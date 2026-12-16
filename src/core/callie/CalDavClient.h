@@ -71,6 +71,9 @@ public:
 
     void setCredentials(const QString &user, const QString &password);
 
+    /// How long one request may take before the client gives up on it.
+    void setTransferTimeout(int ms) { m_transferTimeout = ms; }
+
     /// Whether a redirect from `from` to `to` is followed: never from https
     /// down to http.
     [[nodiscard]] static bool mayFollow(const QUrl &from, const QUrl &to);
@@ -139,6 +142,8 @@ private:
     /// The hosts the password goes to: the server's own, and those it names in
     /// its signed-in answers. Redirects elsewhere go without it.
     QSet<QString> m_trusted;
+    /// How long one request may take; see setTransferTimeout.
+    int m_transferTimeout = 30000;
 };
 
 } // namespace callie

@@ -66,6 +66,11 @@ constexpr int kParallelFolders = 3;
 /// can fail to move, as DavMail's own, with second granularity, does.
 constexpr qint64 kFullReadSecs = 6 * 60 * 60;
 
+/// How long a change whose send got no answer is left alone. DavMail walks
+/// a series for minutes, so a second copy would race the first and the later
+/// one to land would win; past this the attempt is assumed dead.
+constexpr qint64 kInFlightSecs = 15 * 60;
+
 bool writeJson(const QString &path, const QJsonObject &json)
 {
     const QByteArray data = QJsonDocument(json).toJson();
@@ -279,6 +284,13 @@ bool CalDavSource::hasWaiting(const QString &accountId) const
     return false;
 }
 
+void CalDavSource::setTransferTimeout(int ms)
+{
+    m_transferTimeout = ms;
+    for (CalDavClient *client : std::as_const(m_clients))
+        client->setTransferTimeout(ms);
+}
+
 bool CalDavSource::setLook(const QString &calendarId, const QString &name, const QColor &color,
                            QString *error)
 {
@@ -345,7 +357,10 @@ void CalDavSource::followLooks(Settings *settings)
 void CalDavSource::fileChanged(const Folder &folder, const QString &fileName, bool removed)
 {
     State state = readState(folder.path);
-    state.pending.insert(fileName, {removed, ++state.seq});
+    Waiting waiting = state.pending.value(fileName);
+    waiting.removed = removed;
+    waiting.seq = ++state.seq;
+    state.pending.insert(fileName, waiting);
     writeState(folder.path, state);
     m_soon.start();
     Q_EMIT statusChanged();
@@ -378,6 +393,7 @@ void CalDavSource::signIn(const Account &account,
         if (!client)
             client = new CalDavClient(self->m_network, self);
         client->setCredentials(account.user, password);
+        client->setTransferTimeout(self->m_transferTimeout);
         done(client, {});
     });
 }
@@ -676,10 +692,37 @@ void CalDavSource::syncNextFolder(const Account &account, const std::shared_ptr<
         if (state.pending.isEmpty() && !tag.isEmpty() && state.listTag == tag && !due)
             continue;
         const QPointer<CalDavSource> self(this);
+        if (hasExpired(state)) {
+            // Only an expired attempt is reconciled before sending. A failed
+            // full read leaves it held rather than risking a stale duplicate.
+            pull(client, folder, true,
+                 [self, account, round, client, folder, tag](const QString &pulled) {
+                     if (!self)
+                         return;
+                     if (!pulled.isEmpty()) {
+                         if (!round->errors.contains(pulled))
+                             round->errors << pulled;
+                         self->syncNextFolder(account, round, client);
+                         return;
+                     }
+                     self->recordPull(folder, tag);
+                     ++round->read;
+                     self->releaseExpired(folder);
+                     self->push(client, folder,
+                                [self, account, round, client, folder](const QString &pushed) {
+                                    if (!self)
+                                        return;
+                                    if (!pushed.isEmpty() && !round->errors.contains(pushed))
+                                        round->errors << pushed;
+                                    self->syncNextFolder(account, round, client);
+                                });
+                 });
+            return;
+        }
         push(client, folder, [self, account, round, client, folder, tag](const QString &pushed) {
             if (!self)
                 return;
-            self->pull(client, folder,
+            self->pull(client, folder, false,
                        [self, account, round, client, folder, tag, pushed](const QString &pulled) {
                            if (!self)
                                return;
@@ -707,6 +750,33 @@ void CalDavSource::recordPull(const Folder &folder, const QString &tag)
     state.listTag = tag;
     state.pulledAt = QDateTime::currentDateTimeUtc();
     writeState(folder.path, state);
+}
+
+bool CalDavSource::expired(const Waiting &waiting)
+{
+    return waiting.inFlight > 0 &&
+           QDateTime::currentDateTimeUtc().toSecsSinceEpoch() - waiting.inFlight >= kInFlightSecs;
+}
+
+bool CalDavSource::hasExpired(const State &state)
+{
+    return std::ranges::any_of(state.pending,
+                               [](const Waiting &waiting) { return expired(waiting); });
+}
+
+void CalDavSource::releaseExpired(const Folder &folder)
+{
+    State state = readState(folder.path);
+    bool released = false;
+    for (auto it = state.pending.begin(); it != state.pending.end(); ++it) {
+        if (!expired(it.value()))
+            continue;
+        it.value().sentSeq = 0;
+        it.value().inFlight = 0;
+        released = true;
+    }
+    if (released)
+        writeState(folder.path, state);
 }
 
 void CalDavSource::sendLooks(CalDavClient *client, QList<Folder> folders, QStringList errors,
@@ -748,19 +818,37 @@ void CalDavSource::sendLooks(CalDavClient *client, QList<Folder> folders, QStrin
 
 void CalDavSource::push(CalDavClient *client, const Folder &folder, Done done)
 {
+    pushNext(client, folder, {}, {}, done);
+}
+
+void CalDavSource::pushNext(CalDavClient *client, const Folder &folder, QSet<QString> blocked,
+                            QStringList errors, Done done)
+{
     State state = readState(folder.path);
-    if (state.pending.isEmpty()) {
-        done({});
+    // A send that got no answer may still be working on the server: a second
+    // copy would race it, and whichever landed last would win. Such a change
+    // waits for a full read after its attempt expires; the rest goes meanwhile.
+    QString fileName;
+    for (const QString &candidate : state.pending.keys()) {
+        const Waiting waiting = state.pending.value(candidate);
+        if (blocked.contains(candidate))
+            continue;
+        if (waiting.inFlight > 0)
+            continue;
+        fileName = candidate;
+        break;
+    }
+    if (fileName.isEmpty()) {
+        done(errors.join(u'\n'));
         return;
     }
-    const QString fileName = state.pending.keys().first();
     const Waiting waiting = state.pending.value(fileName);
     const Remote remote = state.files.value(fileName);
     const QPointer<CalDavSource> self(this);
     // Sent, or settled another way: on to the next. A change made meanwhile
     // stays waiting, to go over the version just sent.
-    const auto next = [self, client, folder, fileName, waiting, done](const Remote &now,
-                                                                      bool gone) {
+    const auto next = [self, client, folder, fileName, waiting, blocked, errors,
+                       done](const Remote &now, bool gone) {
         if (!self)
             return;
         State state = readState(folder.path);
@@ -771,17 +859,17 @@ void CalDavSource::push(CalDavClient *client, const Folder &folder, Done done)
         else
             state.files.insert(fileName, now);
         writeState(folder.path, state);
-        self->push(client, folder, done);
+        self->pushNext(client, folder, blocked, errors, done);
     };
     // Turned down by the server: its copy stands, and the user hears why,
     // unless a newer change has been made since, which goes next.
-    const auto refused = [self, client, folder, fileName, waiting, remote,
+    const auto refused = [self, client, folder, fileName, waiting, remote, blocked, errors,
                           done](const DavError &error) {
         if (!self)
             return;
         State state = readState(folder.path);
         if (state.pending.value(fileName).seq != waiting.seq) {
-            self->push(client, folder, done);
+            self->pushNext(client, folder, blocked, errors, done);
             return;
         }
         state.pending.remove(fileName);
@@ -791,24 +879,53 @@ void CalDavSource::push(CalDavClient *client, const Folder &folder, Done done)
                                             "so Callie kept that version.")
                                        : error.message);
         self->restore(client, folder, fileName, remote.href,
-                      [self, client, folder, done](const QString &) {
+                      [self, client, folder, blocked, errors, done](const QString &) {
                           if (self)
-                              self->push(client, folder, done);
+                              self->pushNext(client, folder, blocked, errors, done);
                       });
+    };
+    // The server did not take it: one that never answered is held back so it
+    // cannot race a second copy of itself; one that answered with a failure is
+    // tried again next round. Either way the rest of the folder still goes.
+    const auto failed = [self, client, folder, fileName, waiting, blocked, errors,
+                         done](const QString &message, bool hold) {
+        if (!self)
+            return;
+        if (hold) {
+            State state = readState(folder.path);
+            if (state.pending.contains(fileName)) {
+                Waiting current = state.pending.value(fileName);
+                current.sentSeq = waiting.seq;
+                current.inFlight = QDateTime::currentDateTimeUtc().toSecsSinceEpoch();
+                state.pending.insert(fileName, current);
+                writeState(folder.path, state);
+            }
+            qCInfo(lcSync) << "no answer for" << fileName
+                           << "- holding it back rather than sending it twice";
+        } else {
+            qCInfo(lcSync) << "could not send" << fileName << ":" << message;
+        }
+        QSet<QString> more = blocked;
+        more.insert(fileName);
+        QStringList all = errors;
+        if (!all.contains(message))
+            all << message;
+        self->pushNext(client, folder, more, all, done);
     };
     if (waiting.removed) {
         if (!remote.href.isValid()) {
             next({}, true);
             return;
         }
-        client->remove(remote.href, remote.etag, [next, refused, done](const DavError &error) {
-            if (!error)
-                next({}, true);
-            else if (later(error))
-                done(error.message);
-            else
-                refused(error);
-        });
+        client->remove(remote.href, remote.etag,
+                       [next, refused, failed, done](const DavError &error) {
+                           if (!error)
+                               next({}, true);
+                           else if (later(error))
+                               failed(error.message, error.status == 0);
+                           else
+                               refused(error);
+                       });
         return;
     }
     QFile file(folder.path + u'/' + fileName);
@@ -824,11 +941,11 @@ void CalDavSource::push(CalDavClient *client, const Folder &folder, Done done)
                                             : calendar.resolved(QUrl(QString::fromLatin1(
                                                   QUrl::toPercentEncoding(fileName, "@._-"))));
     client->put(href, file.readAll(), remote.etag,
-                [next, refused, done, href](const QString &etag, const DavError &error) {
+                [next, refused, failed, href](const QString &etag, const DavError &error) {
                     if (!error)
                         next({href, etag}, false);
                     else if (later(error))
-                        done(error.message);
+                        failed(error.message, error.status == 0);
                     else
                         refused(error);
                 });
@@ -876,7 +993,7 @@ void CalDavSource::restore(CalDavClient *client, const Folder &folder, const QSt
                   });
 }
 
-void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
+void CalDavSource::pull(CalDavClient *client, const Folder &folder, bool fresh, Done done)
 {
     const State state = readState(folder.path);
     const QPointer<CalDavSource> self(this);
@@ -904,9 +1021,10 @@ void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
             self->apply(client, folder, items, removed, {}, false, done);
         });
     };
-    client->changes(state.url, state.syncToken,
-                    [self, client, folder, done, byVersions, token = state.syncToken](
-                        const CalDavClient::Changes &changes, const DavError &error) {
+    const QString token = fresh ? QString() : state.syncToken;
+    client->changes(state.url, token,
+                    [self, client, folder, done, byVersions, token,
+                     fresh](const CalDavClient::Changes &changes, const DavError &error) {
                         if (!self)
                             return;
                         if (!error) {
@@ -925,7 +1043,7 @@ void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
                             State state = readState(folder.path);
                             state.syncToken.clear();
                             writeState(folder.path, state);
-                            self->pull(client, folder, done);
+                            self->pull(client, folder, fresh, done);
                             return;
                         }
                         byVersions();
@@ -935,7 +1053,7 @@ void CalDavSource::pull(CalDavClient *client, const Folder &folder, Done done)
 void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList<DavItem> &changed,
                          QList<QUrl> removed, const QString &token, bool whole, Done done)
 {
-    const State state = readState(folder.path);
+    State state = readState(folder.path);
     QHash<QString, QString> fileOf;
     for (auto it = state.files.cbegin(); it != state.files.cend(); ++it)
         fileOf.insert(it->href.toString(), it.key());
@@ -948,49 +1066,127 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                 removed << remote.href;
         }
     }
+    // Only an expired unanswered attempt is reconciled from a full pull. Before
+    // then an etag can be an intermediate DavMail version, so copies stay put.
+    const auto hasNewer = [](const Waiting &waiting) {
+        return expired(waiting) && waiting.sentSeq > 0 && waiting.seq != waiting.sentSeq;
+    };
+    QStringList movedOn;
+    QStringList rebased;
+    QHash<QString, Remote> previous;
+    for (const DavItem &item : changed) {
+        const QString fileName = fileOf.value(item.href.toString());
+        auto waiting = state.pending.find(fileName);
+        if (fileName.isEmpty() || waiting == state.pending.end() || !expired(*waiting) ||
+            movedOn.contains(fileName) || rebased.contains(fileName) || item.etag.isEmpty() ||
+            state.files.value(fileName).etag == item.etag)
+            continue;
+        if (hasNewer(*waiting)) {
+            state.files.insert(fileName, {item.href, item.etag});
+            waiting->sentSeq = 0;
+            waiting->inFlight = 0;
+            rebased << fileName;
+            continue;
+        }
+        previous.insert(fileName, state.files.value(fileName));
+        state.pending.erase(waiting);
+        state.files.insert(fileName, {item.href, item.etag});
+        movedOn << fileName;
+    }
+    for (const QUrl &href : removed) {
+        const QString fileName = fileOf.value(href.toString());
+        auto waiting = state.pending.find(fileName);
+        if (fileName.isEmpty() || waiting == state.pending.end() || !expired(*waiting) ||
+            movedOn.contains(fileName) || rebased.contains(fileName))
+            continue;
+        if (hasNewer(*waiting)) {
+            state.files.remove(fileName);
+            waiting->sentSeq = 0;
+            waiting->inFlight = 0;
+            rebased << fileName;
+            continue;
+        }
+        previous.insert(fileName, state.files.value(fileName));
+        state.files.remove(fileName);
+        state.pending.erase(waiting);
+        movedOn << fileName;
+    }
+    for (const QString &fileName : movedOn) {
+        qCInfo(lcSync) << "the server changed" << fileName
+                       << "while a change waited here; keeping the server's version";
+        Q_EMIT errorOccurred(
+            tr("An event was changed elsewhere at the same time, so Callie kept that version."));
+    }
+    for (const QString &fileName : rebased)
+        qCInfo(lcSync) << "the server moved after an unanswered send of" << fileName
+                       << "while a newer change waited; keeping the newer change";
+    // A newer edit during the fetch needs the observed version as its base.
+    // Failed writes restore the old base below so a later pull tries again.
+    if (!movedOn.isEmpty() || !rebased.isEmpty())
+        writeState(folder.path, state);
     // Changes not sent yet stay as they are until they go, and what is kept
     // here at the same version, still on disk, needs nothing: a server that
     // lists everything, as DavMail does, is then not fetched in full again.
     QList<QUrl> wanted;
     for (const DavItem &item : changed) {
         const QString fileName = fileOf.value(item.href.toString(), fileNameOf(item.href));
+        if (state.pending.contains(fileName))
+            continue;
         const Remote kept = state.files.value(fileName);
-        if (!state.pending.contains(fileName) && !item.etag.isEmpty() && kept.etag == item.etag &&
+        if (!movedOn.contains(fileName) && !item.etag.isEmpty() && kept.etag == item.etag &&
             QFile::exists(folder.path + u'/' + fileName))
             continue;
         wanted << item.href;
     }
+    const auto restoreUnwritten = [previous](State &state, const QSet<QString> &applied) {
+        for (auto it = previous.cbegin(); it != previous.cend(); ++it) {
+            if (applied.contains(it.key()) || state.pending.contains(it.key()))
+                continue;
+            if (it->href.isValid())
+                state.files.insert(it.key(), it.value());
+            else
+                state.files.remove(it.key());
+        }
+    };
     const QPointer<CalDavSource> self(this);
     client->fetch(state.url, wanted,
-                  [self, folder, removed, token, done, fileOf](const QList<DavItem> &items,
-                                                               const DavError &error) {
+                  [self, folder, removed, token, done, fileOf,
+                   restoreUnwritten](const QList<DavItem> &items, const DavError &error) {
                       if (!self)
                           return;
+                      State state = readState(folder.path);
                       if (error) {
+                          restoreUnwritten(state, {});
+                          writeState(folder.path, state);
                           done(error.message);
                           return;
                       }
-                      State state = readState(folder.path);
                       QString problem;
+                      QSet<QString> applied;
                       for (const DavItem &item : items) {
                           const QString fileName =
                               fileOf.value(item.href.toString(), fileNameOf(item.href));
                           if (state.pending.contains(fileName))
                               continue;
-                          if (self->writeFile(folder, fileName, item.data, &problem))
+                          if (self->writeFile(folder, fileName, item.data, &problem)) {
                               state.files.insert(fileName, {item.href, item.etag});
+                              applied.insert(fileName);
+                          }
                       }
                       for (const QUrl &href : removed) {
                           const QString fileName = fileOf.value(href.toString());
                           if (fileName.isEmpty() || state.pending.contains(fileName))
                               continue;
-                          if (self->removeFile(folder, fileName, &problem))
+                          if (self->removeFile(folder, fileName, &problem)) {
                               state.files.remove(fileName);
+                              applied.insert(fileName);
+                          }
                       }
+                      restoreUnwritten(state, applied);
                       if (!token.isEmpty())
                           state.syncToken = token;
                       writeState(folder.path, state);
-                      if (!items.isEmpty() || !removed.isEmpty())
+                      if (!applied.isEmpty())
                           Q_EMIT self->changed();
                       if (!items.isEmpty())
                           qCInfo(lcSync) << "fetched" << items.size() << "events from" << folder.id;
@@ -1120,9 +1316,15 @@ CalDavSource::State CalDavSource::readState(const QString &folder)
         state.files.insert(it.key(), {QUrl(it->toObject()[u"href"].toString()),
                                       it->toObject()[u"etag"].toString()});
     const QJsonObject pending = json[u"pending"].toObject();
-    for (auto it = pending.begin(); it != pending.end(); ++it)
-        state.pending.insert(
-            it.key(), {it->toObject()[u"removed"].toBool(), it->toObject()[u"seq"].toInteger()});
+    for (auto it = pending.begin(); it != pending.end(); ++it) {
+        Waiting waiting{it->toObject()[u"removed"].toBool(), it->toObject()[u"seq"].toInteger(),
+                        it->toObject()[u"sentSeq"].toInteger(),
+                        it->toObject()[u"inFlight"].toInteger()};
+        // State written before sentSeq existed held the sequence it sent.
+        if (waiting.inFlight > 0 && waiting.sentSeq == 0)
+            waiting.sentSeq = waiting.seq;
+        state.pending.insert(it.key(), waiting);
+    }
     state.seq = json[u"seq"].toInteger();
     return state;
 }
@@ -1135,7 +1337,10 @@ void CalDavSource::writeState(const QString &folder, const State &state)
                      QJsonObject{{u"href"_s, it->href.toString()}, {u"etag"_s, it->etag}});
     QJsonObject pending;
     for (auto it = state.pending.cbegin(); it != state.pending.cend(); ++it)
-        pending.insert(it.key(), QJsonObject{{u"removed"_s, it->removed}, {u"seq"_s, it->seq}});
+        pending.insert(it.key(), QJsonObject{{u"removed"_s, it->removed},
+                                             {u"seq"_s, it->seq},
+                                             {u"sentSeq"_s, it->sentSeq},
+                                             {u"inFlight"_s, it->inFlight}});
     writeJson(folder + u'/' + kStateFile, {{u"url"_s, state.url.toString()},
                                            {u"writable"_s, state.writable},
                                            {u"gone"_s, state.gone},

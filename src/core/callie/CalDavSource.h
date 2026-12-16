@@ -61,6 +61,10 @@ public:
     /// in `settings`, on this computer only.
     void followLooks(Settings *settings);
 
+    /// How long one request may take before Callie gives up on it. Tests
+    /// shorten it so a send that never answers fails quickly.
+    void setTransferTimeout(int ms);
+
     /// Makes a calendar on an account's server and a copy here, then calls
     /// `done` with its id, or an error. The account must have synced once.
     void createCalendar(const QString &accountId, const QString &name, const QColor &color,
@@ -100,6 +104,12 @@ private:
     {
         bool removed = false;
         qint64 seq = 0;
+        /// The local sequence carried by an unanswered send, which can be
+        /// older than the change now waiting.
+        qint64 sentSeq = 0;
+        /// When a send got no answer at all. The change is left alone until
+        /// a full read after this expires, so two copies cannot race each other.
+        qint64 inFlight = 0;
     };
     /// What is kept about a calendar beside its folder.
     struct State
@@ -181,8 +191,17 @@ private:
     /// with what went wrong.
     void sendLooks(CalDavClient *client, QList<Folder> folders, QStringList errors,
                    std::function<void(const QStringList &errors)> done);
+    /// Sends the waiting changes one at a time, holding back those whose last
+    /// send got no answer and carrying on with the rest.
     void push(CalDavClient *client, const Folder &folder, Done done);
-    void pull(CalDavClient *client, const Folder &folder, Done done);
+    void pushNext(CalDavClient *client, const Folder &folder, QSet<QString> blocked,
+                  QStringList errors, Done done);
+    /// Whether an unanswered attempt is old enough to reconcile with a full read.
+    [[nodiscard]] static bool expired(const Waiting &waiting);
+    [[nodiscard]] static bool hasExpired(const State &state);
+    /// Releases expired attempts after their full read succeeded.
+    void releaseExpired(const Folder &folder);
+    void pull(CalDavClient *client, const Folder &folder, bool fresh, Done done);
     /// Brings down `changed` and takes away `removed`. A `whole` listing also
     /// takes away whatever it leaves out.
     void apply(CalDavClient *client, const Folder &folder, const QList<DavItem> &changed,
@@ -202,6 +221,8 @@ private:
     QString m_root;
     QPointer<QNetworkAccessManager> m_network;
     TokenStore *m_tokens;
+    /// How long one request may take; see setTransferTimeout.
+    int m_transferTimeout = 30000;
     QList<Account> m_accounts;
     QHash<QString, CalDavClient *> m_clients;
     /// Accounts syncing, and those asked to sync again once they finish.

@@ -208,7 +208,7 @@ void CalDavClient::send(const QByteArray &method, const QUrl &url, const QByteAr
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(30000);
+    request.setTransferTimeout(m_transferTimeout);
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       u"Callie/"_s + QCoreApplication::applicationVersion());
     // Only to hosts the account trusts, so a redirect cannot carry it off.

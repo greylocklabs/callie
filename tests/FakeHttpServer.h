@@ -108,6 +108,10 @@ private:
                 reply.status = status;
                 reply.body = body;
             }
+            // Nothing to answer with, as when a test leaves a request hanging:
+            // the client is left to time out on its own.
+            if (reply.status == 0)
+                return;
             QByteArray head = "HTTP/1.1 " + QByteArray::number(reply.status) +
                               " X\r\nContent-Type: " + reply.contentType + "\r\n";
             for (const auto &[name, value] : std::as_const(reply.headers))
