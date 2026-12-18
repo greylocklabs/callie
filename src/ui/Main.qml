@@ -263,6 +263,8 @@ ApplicationWindow {
                 }
 
                 Logo {
+
+                    image: "qrc:/callie/assets/logo.png"
                     visible: window.squeeze < 3
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: -Theme.logoLift

@@ -68,28 +68,18 @@ qt_add_qml_module(callieui
         SelectableText.qml
         Stripes.qml
         CalendarMark.qml
-        PillButton.qml
-        StickerButton.qml
-        CloseButton.qml
         DialogHeader.qml
         RoundPhoto.qml
-        DangerButton.qml
-        Logo.qml
         AboutDialog.qml
         WhatsNewDialog.qml
-        MenuEntry.qml
-        MenuCard.qml
         MoveChoice.qml
         DragPager.qml
         EventMover.qml
-        Scrim.qml
         WhichKey.qml
         KeyHelp.qml
         AllDayChip.qml
         ZonePicker.qml
         TimePicker.qml
-        Dropdown.qml
-        PickerButton.qml
         LocalSection.qml
         CalDavCalendarList.qml
         CalDavForm.qml
@@ -99,7 +89,6 @@ qt_add_qml_module(callieui
         SubscriptionsSection.qml
         DatePicker.qml
         CustomRepeat.qml
-        SuggestionPopup.qml
         EventEditor.qml
         InvitesTray.qml
         CallCard.qml
