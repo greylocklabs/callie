@@ -74,8 +74,10 @@ Rectangle {
         Item {
             id: upNext
 
-            readonly property color fill: Theme.calendarColor(root.today.nextColor, Theme.calendar)
-            readonly property color ink: Theme.calendarInk(root.today.nextColor, Theme.calendar)
+            readonly property color fill: AppTheme.calendarColor(root.today.nextColor,
+                                                                 AppTheme.calendar)
+            readonly property color ink: AppTheme.calendarInk(root.today.nextColor,
+                                                              AppTheme.calendar)
 
             visible: root.today.hasNext
             width: parent.width
@@ -88,7 +90,7 @@ Rectangle {
                     bottomMargin: -Theme.stickerEdge
                 }
                 radius: Theme.radiusLg
-                color: Theme.calendarEdge(root.today.nextColor, Theme.calendar)
+                color: AppTheme.calendarEdge(root.today.nextColor, AppTheme.calendar)
             }
             Rectangle {
                 anchors.fill: parent
@@ -180,7 +182,7 @@ Rectangle {
                         Text {
                             required property int modelData
                             width: root.dayCellWidth
-                            height: Theme.miniDaySize
+                            height: AppTheme.miniDaySize
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             text: modelData
@@ -209,7 +211,7 @@ Rectangle {
                             required property bool isToday
 
                             width: root.dayCellWidth
-                            height: Theme.miniDaySize
+                            height: AppTheme.miniDaySize
                             // A sliver between neighbors, so the shown week reads as days.
                             leftInset: Theme.space1
                             rightInset: Theme.space1
@@ -524,8 +526,8 @@ Rectangle {
             spacing: Theme.space3
 
             Rectangle {
-                readonly property color tone: Theme.calendarColor(row.modelData.color,
-                                                                  Theme.calendar)
+                readonly property color tone: AppTheme.calendarColor(row.modelData.color,
+                                                                     AppTheme.calendar)
 
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.textBase
@@ -542,7 +544,7 @@ Rectangle {
                     height: Theme.smallGlyphSize - 1
                     stroke: Theme.smallGlyphStroke
                     name: "check"
-                    color: Theme.calendarInk(row.modelData.color, Theme.calendar)
+                    color: AppTheme.calendarInk(row.modelData.color, AppTheme.calendar)
                 }
             }
             Text {

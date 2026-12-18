@@ -88,8 +88,8 @@ add_test(NAME tst_googlesource_new_york COMMAND tst_googlesource aTimePickedLoca
          aTimePickedLocallyEditsWithAZone)
 set_tests_properties(tst_googlesource_new_york PROPERTIES ENVIRONMENT
                      "TZ=America/New_York;QT_QPA_PLATFORM=offscreen;CALLIE_FLATPAK=0")
-callie_add_test(tst_themecontroller)
-target_link_libraries(tst_themecontroller PRIVATE callieui)
+callie_add_test(tst_apptheme)
+target_link_libraries(tst_apptheme PRIVATE callieui)
 callie_add_test(tst_diagnostics)
 target_link_libraries(tst_diagnostics PRIVATE callieui)
 callie_add_test(tst_clock)

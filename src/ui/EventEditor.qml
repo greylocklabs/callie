@@ -203,7 +203,7 @@ Column {
     /// the next day if it has to.
     function moveStart(minutes) {
         const day = 24 * 60
-        const length = Math.max(Theme.snapMinutes, root.actions.daysBetween(startDay, endDay) * day
+        const length = Math.max(AppTheme.snapMinutes, root.actions.daysBetween(startDay, endDay) * day
                                 + endMinutes - startMinutes)
         const end = minutes + length
         startMinutes = minutes
@@ -333,7 +333,7 @@ Column {
         TimePicker {
             visible: !root.allDay
             minutes: root.endMinutes
-            from: root.startDay.getTime() === root.endDay.getTime() ? root.startMinutes + Theme.snapMinutes :
+            from: root.startDay.getTime() === root.endDay.getTime() ? root.startMinutes + AppTheme.snapMinutes :
                                                                       0
             showLength: root.startDay.getTime() === root.endDay.getTime()
             since: root.startMinutes

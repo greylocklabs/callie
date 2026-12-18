@@ -145,7 +145,7 @@ Item {
                 readonly property var events: root.model.eventsOn(index, root.model.revision)
                 readonly property int fits: Math.max(0, Math.floor((height - dayLabel.height
                                                                     - Theme.space3) / (
-                                                                       Theme.monthChipHeight
+                                                                       AppTheme.monthChipHeight
                                                                        + Theme.space1)))
                 readonly property int shown: events.length > fits ? Math.max(0, fits - 1) :
                                                                     events.length
@@ -155,8 +155,8 @@ Item {
                 z: root.dragFrom === index ? 1 : 0
                 width: root.cellWidth
                 height: root.cellHeight
-                color: today ? Theme.todayWash : root.model.isDayOff(date) ? Theme.dayOffWash :
-                                                                             "transparent"
+                color: today ? AppTheme.todayWash : root.model.isDayOff(date) ? AppTheme.dayOffWash :
+                                                                                "transparent"
 
                 border.width: root.dropIndex === index && root.dragFrom !== index ? 2 : 0
                 border.color: Theme.accent
@@ -393,7 +393,7 @@ Item {
             settling = false
         }
 
-        height: Theme.monthChipHeight
+        height: AppTheme.monthChipHeight
         opacity: carried ? 0 : faded ? Theme.fadedOpacity : 1
         Accessible.name: event.summary
         transform: Translate {
@@ -435,12 +435,12 @@ Item {
             readonly property bool pending: chip.event.allDay && chip.event.response
                                             === "needsAction"
 
-            color: pending ? Theme.surface : chip.event.allDay ? Theme.calendarColor(chip.event.calendarColor,
-                                                                                     Theme.calendar) :
+            color: pending ? Theme.surface : chip.event.allDay ? AppTheme.calendarColor(chip.event.calendarColor,
+                                                                                        AppTheme.calendar) :
                                                                  chip.hovered ? Theme.surfaceAlt :
                                                                                 "transparent"
-            border.width: pending ? Theme.inviteOutline : 0
-            border.color: Theme.calendarColor(chip.event.calendarColor, Theme.calendar)
+            border.width: pending ? AppTheme.inviteOutline : 0
+            border.color: AppTheme.calendarColor(chip.event.calendarColor, AppTheme.calendar)
 
             Stripes {
                 visible: chip.event.allDay && response === "tentative"
@@ -472,7 +472,8 @@ Item {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: chip.event.allDay && chip.event.response !== "needsAction"
-                       ? Theme.calendarInk(chip.event.calendarColor, Theme.calendar) : Theme.text
+                       ? AppTheme.calendarInk(chip.event.calendarColor, AppTheme.calendar) :
+                         Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textXs
                 font.weight: Theme.weightBold

@@ -1,6 +1,6 @@
 #include "EventModelForeign.h"
-#include "ThemeController.h"
 #include "ThemesController.h"
+#include "greylock/ui/Theme.h"
 
 #include "callie/Settings.h"
 #include "greylock/Identity.h"
@@ -57,7 +57,7 @@ void TestThemes::customizeMakesAnEditableCopy()
     QCOMPARE(m_settings->theme(), path);
 
     QVERIFY2(themes()->setColor(u"accent"_s, QColor(u"#33cc99"_s)), qPrintable(themes()->error()));
-    QCOMPARE(ThemeController::instance()->spec().colors.accent, QColor(u"#33cc99"_s));
+    QCOMPARE(greylock::ui::Theme::instance()->spec().colors.accent, QColor(u"#33cc99"_s));
     QCOMPARE(themes()->colors().value(u"accent"_s).value<QColor>(), QColor(u"#33cc99"_s));
     QVERIFY(themes()->removeCurrent());
 }
@@ -66,7 +66,7 @@ void TestThemes::builtInsCannotBeEdited()
 {
     QVERIFY(!themes()->setColor(u"accent"_s, QColor(u"#000000"_s)));
     QVERIFY(!themes()->error().isEmpty());
-    QCOMPARE(ThemeController::instance()->spec().colors.accent,
+    QCOMPARE(greylock::ui::Theme::instance()->spec().colors.accent,
              greylock::ThemeLoader::defaultTheme().colors.accent);
 }
 
@@ -88,7 +88,8 @@ void TestThemes::restoreForgetsAThemeThatNoLongerLoads()
     m_settings->setTheme(m_dir.filePath(u"gone.toml"_s));
     themes()->restore();
     QVERIFY(m_settings->theme().isEmpty());
-    QCOMPARE(ThemeController::instance()->spec().name, greylock::ThemeLoader::defaultTheme().name);
+    QCOMPARE(greylock::ui::Theme::instance()->spec().name,
+             greylock::ThemeLoader::defaultTheme().name);
 }
 
 void TestThemes::overrideShowsWithoutBeingRemembered()
@@ -103,7 +104,7 @@ void TestThemes::overrideShowsWithoutBeingRemembered()
 
     // The picker, Export and Customize act on what is on screen.
     QCOMPARE(themes()->current(), file);
-    QCOMPARE(ThemeController::instance()->spec().colors.accent, QColor(u"#ffcc00"_s));
+    QCOMPARE(greylock::ui::Theme::instance()->spec().colors.accent, QColor(u"#ffcc00"_s));
     QVERIFY(m_settings->theme().isEmpty());
 
     // Choosing a theme ends the override.

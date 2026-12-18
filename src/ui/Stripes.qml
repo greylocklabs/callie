@@ -12,8 +12,8 @@ Item {
     property string response
     property real radius
 
-    readonly property color color: Theme.tint(Theme.calendarEdge(calendarColor, Theme.calendar),
-                                              0.5)
+    readonly property color color: Theme.tint(AppTheme.calendarEdge(calendarColor,
+                                                                    AppTheme.calendar), 0.5)
 
     Loader {
         anchors.fill: parent
@@ -30,9 +30,9 @@ Item {
                 ctx.roundedRect(0, 0, width, height, r, r)
                 ctx.clip()
                 ctx.strokeStyle = root.color
-                ctx.lineWidth = Theme.stripeWidth
+                ctx.lineWidth = AppTheme.stripeWidth
                 ctx.beginPath()
-                for (let x = -height; x < width; x += Theme.stripeStep) {
+                for (let x = -height; x < width; x += AppTheme.stripeStep) {
                     ctx.moveTo(x, height)
                     ctx.lineTo(x + height, 0)
                 }

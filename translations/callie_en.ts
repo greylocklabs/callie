@@ -134,6 +134,13 @@
     </message>
 </context>
 <context>
+    <name>Badge</name>
+    <message>
+        <source>99+</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CalDavCalendarList</name>
     <message>
         <source>Delete</source>
@@ -4793,6 +4800,21 @@
     </message>
     <message>
         <source>Not synced yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>greylock::LiveQml</name>
+    <message>
+        <source>could not create a temporary folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not create %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not copy %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

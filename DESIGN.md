@@ -66,8 +66,9 @@ Theming is a first-class feature, in the spirit of Winamp skins but safer.
 
 ## GUI principles
 
-1. Every visual value reads from the active theme through `Theme`. A literal color, radius or
-   duration in a `.qml` file is a bug.
+1. Every visual value reads from the active theme through `Theme`, or through `AppTheme` for
+   Callie's own, such as the calendar's. A literal color, radius or duration in a `.qml` file is a
+   bug.
 2. Pink appears in a fixed set of places: today, the now line, selection, focus, and the primary
    action. Anywhere else it is decoration and does not belong.
 3. Calendar colors belong to the user's calendars, so chrome is plum-tinted neutrals plus pink

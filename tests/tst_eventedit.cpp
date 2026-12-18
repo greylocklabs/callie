@@ -32,6 +32,7 @@
 #include <utility>
 
 Q_IMPORT_QML_PLUGIN(Callie_UiPlugin)
+Q_IMPORT_QML_PLUGIN(Greylock_UiPlugin)
 
 using namespace callie;
 using namespace Qt::StringLiterals;

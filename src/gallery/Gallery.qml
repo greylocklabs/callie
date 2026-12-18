@@ -286,8 +286,8 @@ ApplicationWindow {
                     id: calendar
 
                     required property var modelData
-                    readonly property color fitted: Theme.calendarColor(modelData.color,
-                                                                        Theme.calendar)
+                    readonly property color fitted: AppTheme.calendarColor(modelData.color,
+                                                                           AppTheme.calendar)
 
                     spacing: Theme.space4
 

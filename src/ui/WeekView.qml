@@ -43,22 +43,22 @@ Item {
         return -1
     }
     // Today's column can take a larger share of the width.
-    readonly property real todayShare: Settings.widenToday && todayColumn >= 0 ? Theme.todayShare :
-                                                                                 1
+    readonly property real todayShare: Settings.widenToday && todayColumn >= 0
+                                       ? AppTheme.todayShare : 1
     /// The width of an ordinary day column.
-    readonly property real dayWidth: (width - Theme.gutterWidth) / Math.max(1, shownCount - 1
-                                                                            + todayShare)
+    readonly property real dayWidth: (width - AppTheme.gutterWidth) / Math.max(1, shownCount - 1
+                                                                               + todayShare)
 
     /// How tall an hour is drawn: the working day and a margin either side
     /// fill the grid, down to a minimum.
-    readonly property int hourHeight: Math.max(Theme.minHourHeight, Math.floor(grid.height
-                                                                               / shownHours))
+    readonly property int hourHeight: Math.max(AppTheme.minHourHeight, Math.floor(grid.height
+                                                                                  / shownHours))
     readonly property real workHours: (Settings.workEnd - Settings.workStart) / 60
-    readonly property real shownHours: Math.max(Theme.fitHours, workHours) + 2 * Theme.fitMargin
-                                       / 60
+    readonly property real shownHours: Math.max(AppTheme.fitHours, workHours) + 2
+                                       * AppTheme.fitMargin / 60
 
     function columnX(i) {
-        let x = Theme.gutterWidth
+        let x = AppTheme.gutterWidth
         for (let j = 0; j < i; ++j)
             x += columnWidth(j)
         return x
@@ -104,7 +104,7 @@ Item {
         // The week's number, in the corner above the hours.
         Text {
             visible: Settings.weekNumbers
-            width: Theme.gutterWidth
+            width: AppTheme.gutterWidth
             height: header.dateHeight
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -117,7 +117,7 @@ Item {
 
         Row {
             anchors.fill: parent
-            leftPadding: Theme.gutterWidth
+            leftPadding: AppTheme.gutterWidth
 
             Repeater {
                 model: root.dayCount
@@ -180,7 +180,7 @@ Item {
                                 text: dayHeader.date.getDate()
                                 color: dayHeader.today ? Theme.accentText : Theme.text
                                 font.family: Theme.displayFontFamily
-                                font.pixelSize: Theme.textDate
+                                font.pixelSize: AppTheme.textDate
                                 font.weight: Theme.weightBold
                                 font.features: {
                                     "tnum": 1
@@ -221,7 +221,7 @@ Item {
             right: parent.right
         }
         // A thin strip when empty, so the grid still starts below a hairline.
-        height: root.model.allDayRows > 0 ? root.model.allDayRows * Theme.allDayRowHeight + Theme.space2 :
+        height: root.model.allDayRows > 0 ? root.model.allDayRows * AppTheme.allDayRowHeight + Theme.space2 :
                                             Theme.space4
         clip: true
 
@@ -305,7 +305,7 @@ Item {
 
         // Open on the working day, a little above its start so that hour's label shows.
         Component.onCompleted: {
-            topMinute = Math.max(0, Settings.workStart - Theme.fitMargin)
+            topMinute = Math.max(0, Settings.workStart - AppTheme.fitMargin)
             place()
         }
         // Flickable clamps contentY to a shrunken height first, so the top
@@ -345,7 +345,7 @@ Item {
                             right: parent.right
                             top: parent.top
                         }
-                        anchors.leftMargin: Theme.gutterWidth
+                        anchors.leftMargin: AppTheme.gutterWidth
                         height: 1
                         color: Theme.hairline
                     }
@@ -355,7 +355,7 @@ Item {
                             right: parent.left
                             top: parent.top
                         }
-                        anchors.rightMargin: -Theme.gutterWidth + Theme.space3
+                        anchors.rightMargin: -AppTheme.gutterWidth + Theme.space3
                         anchors.topMargin: -7
                         visible: hourRow.index > 0
                         text: Settings.times.hour(hourRow.index)
@@ -384,22 +384,22 @@ Item {
                     width: root.columnWidth(index)
                     visible: width > 0
                     height: grid.contentHeight
-                    color: root.isToday(date) ? Theme.todayWash : dayOff ? Theme.dayOffWash :
-                                                                           "transparent"
+                    color: root.isToday(date) ? AppTheme.todayWash : dayOff ? AppTheme.dayOffWash :
+                                                                              "transparent"
 
                     // Outside working hours, shaded like a day off.
                     Rectangle {
                         visible: Settings.showWorkHours && !column.dayOff
                         width: parent.width
                         height: Settings.workStart / 60 * root.hourHeight
-                        color: Theme.dayOffWash
+                        color: AppTheme.dayOffWash
                     }
                     Rectangle {
                         visible: Settings.showWorkHours && !column.dayOff
                         y: Settings.workEnd / 60 * root.hourHeight
                         width: parent.width
                         height: parent.height - y
-                        color: Theme.dayOffWash
+                        color: AppTheme.dayOffWash
                     }
 
                     Rectangle {
@@ -425,8 +425,8 @@ Item {
                 readonly property int lastMinute: Math.max(fromMinutes, toMinutes)
 
                 function minutesAt(y) {
-                    const snapped = Math.round(y / root.hourHeight * 60 / Theme.snapMinutes)
-                          * Theme.snapMinutes
+                    const snapped = Math.round(y / root.hourHeight * 60 / AppTheme.snapMinutes)
+                          * AppTheme.snapMinutes
                     return Math.max(0, Math.min(24 * 60, snapped))
                 }
 
@@ -438,8 +438,8 @@ Item {
                     id: gridHover
                 }
 
-                x: Theme.gutterWidth
-                width: root.columnX(root.dayCount) - Theme.gutterWidth
+                x: AppTheme.gutterWidth
+                width: root.columnX(root.dayCount) - AppTheme.gutterWidth
                 height: grid.contentHeight
                 // Keeps the drag from scrolling the grid instead; the wheel still scrolls.
                 preventStealing: true
@@ -447,10 +447,10 @@ Item {
 
                 onPressed: mouse => {
                     dragged = false
-                    pressedMinute = Math.floor(mouse.y / root.hourHeight * 60 / Theme.snapMinutes)
-                            * Theme.snapMinutes
+                    pressedMinute = Math.floor(mouse.y / root.hourHeight * 60
+                                               / AppTheme.snapMinutes) * AppTheme.snapMinutes
                     fromMinutes = pressedMinute
-                    toMinutes = pressedMinute + Theme.snapMinutes
+                    toMinutes = pressedMinute + AppTheme.snapMinutes
                     column = -1
                     pressColumn = columnAt(mouse.x + x)
                     pressY = mouse.y
@@ -464,10 +464,10 @@ Item {
                     // Downward from the pressed slot, or upward to include it.
                     if (at > pressedMinute) {
                         fromMinutes = pressedMinute
-                        toMinutes = Math.max(at, pressedMinute + Theme.snapMinutes)
+                        toMinutes = Math.max(at, pressedMinute + AppTheme.snapMinutes)
                     } else {
                         fromMinutes = at
-                        toMinutes = pressedMinute + Theme.snapMinutes
+                        toMinutes = pressedMinute + AppTheme.snapMinutes
                     }
                 }
                 onReleased: {
@@ -538,8 +538,8 @@ Item {
                     readonly property real columnInner: root.columnWidth(dayIndex) - 6
                     readonly property real laneWidth: columnInner / laneCount
                     // Stepping in within its lane never takes more than half of it.
-                    readonly property real indent: Math.min(depth * Theme.cascadeIndent, laneWidth
-                                                            / 2)
+                    readonly property real indent: Math.min(depth * AppTheme.cascadeIndent,
+                                                            laneWidth / 2)
 
                     visible: !allDay && dayIndex >= 0 && dayIndex < root.dayCount
                              && root.columnWidth(dayIndex) > 0 && !carried
@@ -560,8 +560,8 @@ Item {
                         // but never into the block below it, so events sit flush as their times do.
                         const room = roomMinutes < 0 ? Infinity : roomMinutes / 60 * root.hourHeight
                                                        - gap
-                        return Math.max(pixels - gap + stretchHeight, Math.min(Theme.minEventHeight,
-                                                                               room))
+                        return Math.max(pixels - gap + stretchHeight, Math.min(
+                                            AppTheme.minEventHeight, room))
                     }
 
                     onActivated: root.showDetails(block)
@@ -595,8 +595,8 @@ Item {
                 x: root.carried ? root.columnX(root.carried.column) + 3 : 0
                 y: root.carried ? root.carried.minutes / 60 * root.hourHeight : 0
                 width: root.carried ? root.columnWidth(root.carried.column) - 6 : 0
-                height: Math.max(Theme.minEventHeight, (event !== null ? pager.carry.length : 0) / 60
-                                 * root.hourHeight - Theme.space2 - Theme.stickerEdge)
+                height: Math.max(AppTheme.minEventHeight, (event !== null ? pager.carry.length : 0)
+                                 / 60 * root.hourHeight - Theme.space2 - Theme.stickerEdge)
                 summary: event ? event.summary : ""
                 location: event ? event.location : ""
                 joinUrl: event ? event.joinUrl : ""
@@ -614,9 +614,9 @@ Item {
             // The current time across the whole week, faint beside today's line.
             Rectangle {
                 visible: now.visible
-                x: Theme.gutterWidth
+                x: AppTheme.gutterWidth
                 y: now.y + now.height / 2 - height / 2
-                width: root.columnX(root.dayCount) - Theme.gutterWidth
+                width: root.columnX(root.dayCount) - AppTheme.gutterWidth
                 height: 1
                 z: 49
                 color: Theme.tint(Theme.accent, 0.45)
@@ -831,7 +831,7 @@ Item {
     /// hours or past them, 1 at the right edge, else 0.
     function edgeAt(scenePosition) {
         const at = root.mapFromItem(null, scenePosition.x, scenePosition.y)
-        return at.x < Theme.gutterWidth ? -1 : at.x > root.width - Theme.space5 ? 1 : 0
+        return at.x < AppTheme.gutterWidth ? -1 : at.x > root.width - Theme.space5 ? 1 : 0
     }
 
     /// Where the carried event would land if dropped now: its new times, and
@@ -846,9 +846,10 @@ Item {
         let minutes = 0
         let top = 0
         if (carry.timed) {
-            const latest = 24 * 60 - Theme.snapMinutes
+            const latest = 24 * 60 - AppTheme.snapMinutes
             top = Math.max(0, Math.min(latest, Math.round((at.y - carry.grab) / root.hourHeight * 60
-                                                          / Theme.snapMinutes) * Theme.snapMinutes))
+                                                          / AppTheme.snapMinutes)
+                                       * AppTheme.snapMinutes))
             minutes = top - Settings.times.minutesIntoDay(carry.event.start)
         }
         return {

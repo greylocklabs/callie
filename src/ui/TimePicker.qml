@@ -75,13 +75,13 @@ AbstractButton {
             id: times
             clip: true
             // Every quarter hour from the start of the list to the end of the day.
-            model: Math.max(1, Math.floor((24 * 60 - root.from) / Theme.snapMinutes))
-            currentIndex: Math.max(0, Math.round((root.minutes - root.from) / Theme.snapMinutes))
+            model: Math.max(1, Math.floor((24 * 60 - root.from) / AppTheme.snapMinutes))
+            currentIndex: Math.max(0, Math.round((root.minutes - root.from) / AppTheme.snapMinutes))
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: MenuEntry {
                 required property int index
-                readonly property int at: root.from + index * Theme.snapMinutes
+                readonly property int at: root.from + index * AppTheme.snapMinutes
 
                 width: times.width
                 highlighted: ListView.isCurrentItem || hovered

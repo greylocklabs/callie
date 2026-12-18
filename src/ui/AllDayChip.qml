@@ -62,15 +62,15 @@ Rectangle {
     opacity: declined || (Settings.dimPast && end < Clock.now) ? Theme.fadedOpacity : 1
     layer.enabled: opacity < 1
     x: view.columnX(firstDay + dayShift) + 3
-    y: Theme.space1 + lane * Theme.allDayRowHeight
+    y: Theme.space1 + lane * AppTheme.allDayRowHeight
     width: view.columnX(firstDay + dayShift + daySpan + spanChange) - x - 3
-    height: Theme.allDayRowHeight - 3 - Theme.stickerEdge
+    height: AppTheme.allDayRowHeight - 3 - Theme.stickerEdge
     z: drag.active || stretch.active ? 2 : 1
     radius: height / 2
     // Hollow, outlined in the calendar's color, until answered.
-    color: pending ? Theme.surface : Theme.calendarColor(calendarColor, Theme.calendar)
-    border.width: pending ? Theme.inviteOutline : 0
-    border.color: Theme.calendarColor(calendarColor, Theme.calendar)
+    color: pending ? Theme.surface : AppTheme.calendarColor(calendarColor, AppTheme.calendar)
+    border.width: pending ? AppTheme.inviteOutline : 0
+    border.color: AppTheme.calendarColor(calendarColor, AppTheme.calendar)
     Accessible.role: Accessible.Button
     Accessible.name: summary
 
@@ -83,7 +83,7 @@ Rectangle {
             bottomMargin: -Theme.stickerEdge
         }
         radius: parent.radius
-        color: Theme.calendarEdge(chip.calendarColor, Theme.calendar)
+        color: AppTheme.calendarEdge(chip.calendarColor, AppTheme.calendar)
     }
 
     Stripes {
@@ -103,7 +103,8 @@ Rectangle {
         text: chip.summary
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: chip.pending ? Theme.text : Theme.calendarInk(chip.calendarColor, Theme.calendar)
+        color: chip.pending ? Theme.text : AppTheme.calendarInk(chip.calendarColor,
+                                                                AppTheme.calendar)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textSm
         font.weight: Theme.weightHeavy
