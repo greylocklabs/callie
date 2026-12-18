@@ -11,6 +11,7 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
   point, as Jot's do.
 - Plain buttons stand on a deeper edge, as tall as the primary ones look, and a second click on a
   dropdown closes it.
+- Closing the theme colors with the X or Escape goes back to Settings, as Done does.
 
 ## 0.7.14 - 2026-12-11
 
