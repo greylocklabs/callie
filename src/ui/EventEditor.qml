@@ -309,6 +309,10 @@ Column {
         spacing: Theme.space2
 
         DatePicker {
+
+            firstDay: Settings.firstDayOfWeek
+
+            today: Settings.times.date(Clock.now)
             day: root.startDay
             onPicked: day => {
                 // The end keeps its distance from the start.
@@ -340,6 +344,8 @@ Column {
             onPicked: minutes => root.endMinutes = minutes
         }
         DatePicker {
+            firstDay: Settings.firstDayOfWeek
+            today: Settings.times.date(Clock.now)
             visible: root.allDay || root.endDay.getTime() !== root.startDay.getTime()
             day: root.endDay
             onPicked: day => root.endDay = day < root.startDay ? root.startDay : day
