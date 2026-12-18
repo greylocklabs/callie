@@ -3151,7 +3151,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Changes save as you go and show in the calendar beside.</source>
+        <source>Changes save as you go and show in the window beside.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3192,15 +3192,15 @@
 <context>
     <name>UpdateDialog</name>
     <message>
-        <source>Callie %1 is out</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>You have %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Update it from a terminal, then open Callie again:</source>
+        <source>%1 %2 is out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update it from a terminal, then open %1 again:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3216,7 +3216,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Callie looks for new releases once a day. Settings can turn that off.</source>
+        <source>%1 looks for new releases once a day. Settings can turn that off.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4355,21 +4355,6 @@
     </message>
 </context>
 <context>
-    <name>callie::ThemesController</name>
-    <message>
-        <source>My %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Built-in themes cannot be changed; customize a copy instead.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Built-in themes cannot be deleted.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>callie::TodayModel</name>
     <message>
         <source>Good morning</source>
@@ -4941,6 +4926,21 @@
     </message>
     <message>
         <source>could not get %1 from GitHub: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>greylock::ui::Themes</name>
+    <message>
+        <source>My %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Built-in themes cannot be changed; customize a copy instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Built-in themes cannot be deleted.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

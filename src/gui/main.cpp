@@ -10,9 +10,9 @@
 #include "ServerCalendarsController.h"
 #include "StartAtLoginSetting.h"
 #include "SubscriptionsController.h"
-#include "ThemesController.h"
 #include "callie/PlaceSearch.h"
 #include "greylock/ui/Theme.h"
+#include "greylock/ui/Themes.h"
 
 #include "callie/AccountStore.h"
 #include "callie/CalDavSource.h"
@@ -183,13 +183,16 @@ int main(int argc, char *argv[])
     QObject::connect(&settings, &callie::Settings::developerChanged, &settings,
                      [&settings] { greylock::logfile::setDebug(settings.verboseLogging()); });
 
+    greylock::ui::Themes *themes = greylock::ui::Themes::instance();
+    themes->setStore([&settings] { return settings.theme(); },
+                     [&settings](const QString &theme) { settings.setTheme(theme); });
     QTextStream err(stderr);
     if (const QString theme = parser.value(themeOption); !theme.isEmpty()) {
-        const QStringList errors = callie::ThemesController::instance()->applyForThisRun(theme);
+        const QStringList errors = themes->applyForThisRun(theme);
         for (const QString &error : errors)
             err << "callie-gui: " << theme << ": " << error << "\n";
     } else {
-        callie::ThemesController::instance()->restore();
+        themes->restore();
     }
     for (const QString &warning : greylock::ui::Theme::instance()->warnings())
         err << "callie-gui: theme: " << warning << "\n";

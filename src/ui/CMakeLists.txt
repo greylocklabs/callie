@@ -49,8 +49,6 @@ qt_add_qml_module(callieui
         AppTheme.cpp
         DesktopTextScale.h
         DesktopTextScale.cpp
-        ThemesController.h
-        ThemesController.cpp
         WindowButtons.h
         WindowButtons.cpp
         Views.h
@@ -95,10 +93,8 @@ qt_add_qml_module(callieui
         LookEditor.qml
         SearchPopup.qml
         UndoToast.qml
-        UpdateDialog.qml
         SettingsDialog.qml
         AccountsSection.qml
-        ThemeEditor.qml
 )
 
 qt_add_resources(callieui "callie_logo"
