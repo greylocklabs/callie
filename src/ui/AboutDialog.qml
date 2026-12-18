@@ -58,6 +58,8 @@ Popup {
 
             Logo {
                 id: logo
+
+                image: "qrc:/callie/assets/logo.png"
                 anchors.horizontalCenter: parent.horizontalCenter
                 size: 80
             }

@@ -9,6 +9,8 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - The arrows on the previous and next buttons and beside each account's calendars come to a clean
   point, as Jot's do.
+- Plain buttons stand on a deeper edge, as tall as the primary ones look, and a second click on a
+  dropdown closes it.
 
 ## 0.7.14 - 2026-12-11
 
