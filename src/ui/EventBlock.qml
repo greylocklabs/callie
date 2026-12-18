@@ -6,7 +6,7 @@ import QtQuick
 /// One timed event in the week/day grid, drawn as a sticker in its calendar's
 /// colors. Click for details. An event the user may change can be dragged to
 /// another time or day, or stretched from its top or bottom edge; all snap to
-/// Theme.snapMinutes, show where the event will land, and report the change
+/// AppTheme.snapMinutes, show where the event will land, and report the change
 /// rather than making it.
 Rectangle {
     id: root
@@ -37,7 +37,7 @@ Rectangle {
     property int dayShift: 0
     property real dayShiftX: 0
     /// The latest a drag can start the event in its day, leaving one snap before midnight.
-    readonly property int latestStart: 24 * 60 - Theme.snapMinutes
+    readonly property int latestStart: 24 * 60 - AppTheme.snapMinutes
     /// Minutes the top edge moves the start, which the end stays put for.
     readonly property int topShift: top.active || settling ? Settings.times.shiftWithinDay(start,
                                                                                            top.minutes,
@@ -64,7 +64,7 @@ Rectangle {
     /// The view has taken over the drag to carry the event onto other days.
     property bool carried: false
     /// How tall an hour is drawn in the grid the block sits on.
-    property real hourHeight: Theme.minHourHeight
+    property real hourHeight: AppTheme.minHourHeight
     /// How much taller the block is drawn while being stretched.
     readonly property real stretchHeight: lengthChange / 60 * root.hourHeight
 
@@ -92,7 +92,8 @@ Rectangle {
     }
 
     function snapped(pixels) {
-        return Math.round(pixels / root.hourHeight * 60 / Theme.snapMinutes) * Theme.snapMinutes
+        return Math.round(pixels / root.hourHeight * 60 / AppTheme.snapMinutes)
+                * AppTheme.snapMinutes
     }
 
     /// The block's height at rest, not as a drag of its edges stretches it, so the edges do not
@@ -104,12 +105,12 @@ Rectangle {
     readonly property bool tooShortToStretchUp: restingHeight < 16
     readonly property bool compact: height < 34
     /// Too short for the title at its usual size.
-    readonly property bool tiny: height < Theme.minEventHeight
+    readonly property bool tiny: height < AppTheme.minEventHeight
     readonly property bool hovered: hover.hovered
     readonly property bool pending: response === "needsAction"
-    readonly property color fill: Theme.calendarColor(calendarColor, Theme.calendar)
-    readonly property color ink: shade(pending ? Theme.text : Theme.calendarInk(calendarColor,
-                                                                                Theme.calendar))
+    readonly property color fill: AppTheme.calendarColor(calendarColor, AppTheme.calendar)
+    readonly property color ink: shade(pending ? Theme.text : AppTheme.calendarInk(calendarColor,
+                                                                                   AppTheme.calendar))
     readonly property bool past: Settings.dimPast && end < Clock.now
     readonly property bool faded: declined || past
 
@@ -125,7 +126,7 @@ Rectangle {
     }
     scale: drag.active ? 1.02 : 1
     z: drag.active ? 100 : 1 + depth
-    border.width: pending ? Theme.inviteOutline : depth > 0 ? 1 : 0
+    border.width: pending ? AppTheme.inviteOutline : depth > 0 ? 1 : 0
     border.color: pending ? shade(fill) : Theme.bg
     transform: Translate {
         x: root.dayShiftX
@@ -155,7 +156,7 @@ Rectangle {
             bottomMargin: -Theme.stickerEdge
         }
         radius: root.radius
-        color: root.shade(Theme.calendarEdge(root.calendarColor, Theme.calendar))
+        color: root.shade(AppTheme.calendarEdge(root.calendarColor, AppTheme.calendar))
     }
 
     Stripes {
@@ -300,7 +301,7 @@ Rectangle {
                 if (!active)
                     return
                 // Never shorter than one snap.
-                minutes = Math.min(root.lengthMinutes - Theme.snapMinutes, root.snapped(
+                minutes = Math.min(root.lengthMinutes - AppTheme.snapMinutes, root.snapped(
                                        centroid.scenePosition.y - centroid.scenePressPosition.y))
             }
             onActiveChanged: {
@@ -343,7 +344,7 @@ Rectangle {
                 if (!active)
                     return
                 // Never shorter than one snap.
-                minutes = Math.max(Theme.snapMinutes - root.lengthMinutes, root.snapped(
+                minutes = Math.max(AppTheme.snapMinutes - root.lengthMinutes, root.snapped(
                                        centroid.scenePosition.y - centroid.scenePressPosition.y))
             }
             onActiveChanged: {

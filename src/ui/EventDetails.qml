@@ -33,8 +33,8 @@ Popup {
     property color calendarColor
     property string description
 
-    readonly property color fill: Theme.calendarColor(calendarColor, Theme.calendar)
-    readonly property color ink: Theme.calendarInk(calendarColor, Theme.calendar)
+    readonly property color fill: AppTheme.calendarColor(calendarColor, AppTheme.calendar)
+    readonly property color ink: AppTheme.calendarInk(calendarColor, AppTheme.calendar)
     /// Fills the card from one of EventModel.eventsOn()'s maps and opens it.
     /// The card has turned into a form to change the event.
     property bool editing: false
@@ -371,7 +371,7 @@ Popup {
                             required property var modelData
                             label: answer.modelData.label
                             selected: root.response === answer.modelData.status
-                            hoverColor: Theme.answerHover
+                            hoverColor: AppTheme.answerHover
                             enabled: !actions.busy
                             onClicked: root.act(answer.modelData.status)
                         }
@@ -703,7 +703,7 @@ Popup {
             anchors.fill: parent
             radius: width / 2
             color: mark.answer === "accepted" ? Theme.accent : "transparent"
-            border.width: mark.answer === "accepted" ? 0 : Theme.markRing
+            border.width: mark.answer === "accepted" ? 0 : AppTheme.markRing
             border.color: mark.answer === "declined" ? Theme.textFaint : Theme.textMuted
         }
         Glyph {

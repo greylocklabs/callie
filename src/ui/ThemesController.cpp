@@ -1,7 +1,7 @@
 #include "ThemesController.h"
 
 #include "EventModelForeign.h"
-#include "ThemeController.h"
+#include "greylock/ui/Theme.h"
 
 #include "callie/Logging.h"
 #include "callie/Settings.h"
@@ -44,7 +44,7 @@ QColor colorFor(const greylock::ThemeSpec::Colors &c, const QString &key)
 ThemesController::ThemesController(QObject *parent)
     : QObject(parent), m_library(greylock::ThemeLibrary::defaultFolder())
 {
-    connect(ThemeController::instance(), &ThemeController::changed, this,
+    connect(greylock::ui::Theme::instance(), &greylock::ui::Theme::changed, this,
             &ThemesController::changed);
 }
 
@@ -71,7 +71,7 @@ void ThemesController::restore()
     const QString theme = settings()->theme();
     if (theme.isEmpty())
         return;
-    const QStringList errors = ThemeController::instance()->load(theme);
+    const QStringList errors = greylock::ui::Theme::instance()->load(theme);
     if (errors.isEmpty())
         return;
     qCWarning(lcTheme).noquote() << "the saved theme" << theme
@@ -81,7 +81,7 @@ void ThemesController::restore()
 
 QStringList ThemesController::applyForThisRun(const QString &idOrPath)
 {
-    const QStringList errors = ThemeController::instance()->load(idOrPath);
+    const QStringList errors = greylock::ui::Theme::instance()->load(idOrPath);
     if (errors.isEmpty()) {
         m_override = idOrPath;
         Q_EMIT changed();
@@ -118,7 +118,7 @@ bool ThemesController::editable() const
 
 QVariantMap ThemesController::colors() const
 {
-    const greylock::ThemeSpec::Colors &c = ThemeController::instance()->spec().colors;
+    const greylock::ThemeSpec::Colors &c = greylock::ui::Theme::instance()->spec().colors;
     QVariantMap map;
     for (const QString &key : greylock::ThemeLibrary::colorKeys())
         map.insert(key, colorFor(c, key));
@@ -127,7 +127,7 @@ QVariantMap ThemesController::colors() const
 
 bool ThemesController::use(const QString &idOrPath)
 {
-    const QStringList errors = ThemeController::instance()->load(idOrPath);
+    const QStringList errors = greylock::ui::Theme::instance()->load(idOrPath);
     if (!errors.isEmpty())
         return fail(errors.join(u"; "_s));
     m_override.clear();

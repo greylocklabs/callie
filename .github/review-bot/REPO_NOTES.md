@@ -9,14 +9,14 @@ file only refines them for this repo.
 Get this right before judging anything. **This is not a web app and there is no JavaScript
 runtime.**
 
-| Layer     | What it is                                                                 | Where        |
-| --------- | -------------------------------------------------------------------------- | ------------ |
-| Core      | C++20, Qt 6. `Event`, `CalendarSource`, `EventModel`. No UI, no QML types. | `src/core/`  |
-| UI        | QML module `Callie.Ui`. Declarative views plus a C++ `Theme` singleton.    | `src/ui/`    |
-| App       | `callie-gui`, a `main.cpp` that loads `Callie.Ui`.                         | `src/gui/`   |
-| CLI       | `callie`, a `QCommandLineParser` binary over the same core.                | `src/cli/`   |
-| Packaging | Hand-written rpm spec and `debian/`, kept at distro-review quality.        | `packaging/` |
-| Website   | Static HTML for callieapp.org, deployed to GitHub Pages.                   | `www/`       |
+| Layer     | What it is                                                                                       | Where        |
+| --------- | ------------------------------------------------------------------------------------------------ | ------------ |
+| Core      | C++20, Qt 6. `Event`, `CalendarSource`, `EventModel`. No UI, no QML types.                       | `src/core/`  |
+| UI        | QML module `Callie.Ui`. Declarative views plus a C++ `AppTheme` singleton beside core's `Theme`. | `src/ui/`    |
+| App       | `callie-gui`, a `main.cpp` that loads `Callie.Ui`.                                               | `src/gui/`   |
+| CLI       | `callie`, a `QCommandLineParser` binary over the same core.                                      | `src/cli/`   |
+| Packaging | Hand-written rpm spec and `debian/`, kept at distro-review quality.                              | `packaging/` |
+| Website   | Static HTML for callieapp.org, deployed to GitHub Pages.                                         | `www/`       |
 
 The JavaScript inside `.qml` files is QML's expression language, not browser JS. There is no DOM, no
 `window`, no npm dependency in the shipped product. The only Node in the repo is developer tooling
@@ -84,13 +84,14 @@ Also yours: model correctness and role plumbing, the C++ and QML boundary, and c
 
 ## Seams
 
-- **The `Theme` singleton is the only source of visual values.** A literal color, spacing number,
-  radius or animation duration in a `.qml` file is a finding. Point at the token that should have
-  been used, or say that a new token is needed. Theme-driven values come from `core/themes/*.toml`;
-  spacing, type sizes and grid metrics are constants in `ThemeController`, by design.
-- **Theme bindings.** QML cannot see what a C++ call reads, so a binding that calls a `Theme`
+- **The `Theme` and `AppTheme` singletons are the only source of visual values.** A literal color,
+  spacing number, radius or animation duration in a `.qml` file is a finding. Point at the token
+  that should have been used, or say that a new token is needed. Theme-driven values come from
+  `core/themes/*.toml`; `Theme`, in core's `Greylock.Ui`, holds what Callie shares with Jot, and
+  `AppTheme`, in `src/ui/AppTheme.h`, Callie's own, such as the calendar colors and grid metrics.
+- **Theme bindings.** QML cannot see what a C++ call reads, so a binding that calls a theme
   function must also pass the theme state it depends on, as in
-  `Theme.calendarColor(color, Theme.calendar)`. Otherwise it goes stale on a live reload.
+  `AppTheme.calendarColor(color, AppTheme.calendar)`. Otherwise it goes stale on a live reload.
 - **Themes are data.** Theme files must never be able to run code or load QML. A change that lets a
   theme reference a script, a QML file or a plugin is a blocking finding.
 - **Layering.** `src/core/` must not gain a QML or QtQuick dependency: the CLI links it, and
@@ -132,6 +133,6 @@ Also yours: model correctness and role plumbing, the C++ and QML boundary, and c
   pattern in `tst_eventmodel.cpp`. Time-dependent tests must pin `TZ`, as `tests/CMakeLists.txt`
   does, rather than reading the host zone.
 - A new QML component does not need a test, but it does need to survive `qmllint` and to read its
-  values from `Theme`.
+  values from `Theme` or `AppTheme`.
 - A bug fix in date, timezone or recurrence handling needs a regression test that would have failed
   before the fix. Say so explicitly when one is missing.

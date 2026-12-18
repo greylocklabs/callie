@@ -10,20 +10,20 @@ Rectangle {
     property color calendarColor
     property string response
 
-    readonly property color fill: Theme.calendarColor(calendarColor, Theme.calendar)
+    readonly property color fill: AppTheme.calendarColor(calendarColor, AppTheme.calendar)
     readonly property bool maybe: response === "tentative"
     readonly property bool pending: response === "needsAction"
 
     radius: width / 2
     color: maybe || pending ? "transparent" : fill
-    border.width: maybe || pending ? Theme.markRing : 0
+    border.width: maybe || pending ? AppTheme.markRing : 0
     border.color: fill
 
     Rectangle {
         visible: root.maybe
         anchors.centerIn: parent
-        width: Math.max(1, parent.width - 4 * Theme.markRing)
-        height: Math.max(1, parent.height - 4 * Theme.markRing)
+        width: Math.max(1, parent.width - 4 * AppTheme.markRing)
+        height: Math.max(1, parent.height - 4 * AppTheme.markRing)
         radius: width / 2
         color: root.fill
     }

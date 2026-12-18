@@ -139,7 +139,7 @@ Popup {
             width: parent.width
             height: preview.implicitHeight + 2 * Theme.space4
             radius: Theme.radiusLg
-            color: Theme.calendarColor(root.tone, Theme.calendar)
+            color: AppTheme.calendarColor(root.tone, AppTheme.calendar)
 
             Rectangle {
                 z: -1
@@ -149,7 +149,7 @@ Popup {
                     bottomMargin: -Theme.stickerEdge
                 }
                 radius: parent.radius
-                color: Theme.calendarEdge(root.tone, Theme.calendar)
+                color: AppTheme.calendarEdge(root.tone, AppTheme.calendar)
             }
 
             Column {
@@ -168,7 +168,7 @@ Popup {
                     text: composer.summary !== "" ? composer.summary : qsTr("Add a title")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: Theme.calendarInk(root.tone, Theme.calendar)
+                    color: AppTheme.calendarInk(root.tone, AppTheme.calendar)
                     opacity: composer.summary !== "" ? 1 : Theme.fadedOpacity
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.textBase
@@ -177,7 +177,7 @@ Popup {
                 Text {
                     width: parent.width
                     text: root.whenText()
-                    color: Theme.calendarInk(root.tone, Theme.calendar)
+                    color: AppTheme.calendarInk(root.tone, AppTheme.calendar)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.textSm
                     font.weight: Theme.weightStrong
@@ -188,7 +188,7 @@ Popup {
                     text: composer.location
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: Theme.calendarInk(root.tone, Theme.calendar)
+                    color: AppTheme.calendarInk(root.tone, AppTheme.calendar)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.textSm
                     font.weight: Theme.weightStrong

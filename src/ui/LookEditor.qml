@@ -136,7 +136,7 @@ Popup {
             spacing: Theme.space2
 
             Repeater {
-                model: Theme.calendarPalette
+                model: AppTheme.calendarPalette
 
                 AbstractButton {
                     id: swatch
@@ -159,7 +159,7 @@ Popup {
 
                     background: Rectangle {
                         radius: Theme.radiusMd
-                        color: Theme.calendarColor(swatch.modelData, Theme.calendar)
+                        color: AppTheme.calendarColor(swatch.modelData, AppTheme.calendar)
                         border.width: swatch.chosen || swatch.visualFocus ? 2 : 0
                         border.color: Theme.text
                     }
@@ -168,7 +168,7 @@ Popup {
                             anchors.centerIn: parent
                             visible: swatch.chosen
                             name: "check"
-                            color: Theme.calendarInk(swatch.modelData, Theme.calendar)
+                            color: AppTheme.calendarInk(swatch.modelData, AppTheme.calendar)
                         }
                     }
                 }

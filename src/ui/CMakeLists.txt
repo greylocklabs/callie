@@ -9,6 +9,9 @@ qt_add_qml_module(callieui
     # Theme exposes QColor properties; older qmllint only maps them to QML's
     # color type when QtQuick is a declared dependency.
     DEPENDENCIES QtQuick
+    # The theme and components shared with Jot, which every file here sees without
+    # importing it itself.
+    IMPORTS Greylock.Ui
     SOURCES
         AccountsController.h
         AccountsController.cpp
@@ -42,8 +45,8 @@ qt_add_qml_module(callieui
         SupportActions.cpp
         ReleaseInfo.h
         ReleaseInfo.cpp
-        ThemeController.h
-        ThemeController.cpp
+        AppTheme.h
+        AppTheme.cpp
         DesktopTextScale.h
         DesktopTextScale.cpp
         ThemesController.h
@@ -63,7 +66,6 @@ qt_add_qml_module(callieui
         EventTip.qml
         EventDetails.qml
         SelectableText.qml
-        SoftShadow.qml
         Stripes.qml
         CalendarMark.qml
         PillButton.qml
@@ -72,25 +74,18 @@ qt_add_qml_module(callieui
         DialogHeader.qml
         RoundPhoto.qml
         DangerButton.qml
-        Glyph.qml
         Logo.qml
         AboutDialog.qml
         WhatsNewDialog.qml
-        WindowControls.qml
-        ResizeFrame.qml
         MenuEntry.qml
         MenuCard.qml
         MoveChoice.qml
         DragPager.qml
-        LazyPopup.qml
         EventMover.qml
-        KeyCap.qml
         Scrim.qml
         WhichKey.qml
         KeyHelp.qml
         AllDayChip.qml
-        Tip.qml
-        Toggle.qml
         ZonePicker.qml
         TimePicker.qml
         Dropdown.qml
@@ -104,12 +99,10 @@ qt_add_qml_module(callieui
         SubscriptionsSection.qml
         DatePicker.qml
         CustomRepeat.qml
-        FormRow.qml
         SuggestionPopup.qml
         EventEditor.qml
         InvitesTray.qml
         CallCard.qml
-        Field.qml
         LookEditor.qml
         SearchPopup.qml
         UndoToast.qml
@@ -130,6 +123,7 @@ target_include_directories(callieui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(callieui
     PUBLIC
         greylock::ui
+        greylock_uiplugin
         Qt6::Quick
         Qt6::DBus
         calliecore

@@ -3,6 +3,13 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Changed
+
+- The arrows on the previous and next buttons and beside each account's calendars come to a clean
+  point, as Jot's do.
+
 ## 0.7.14 - 2026-12-11
 
 ### New

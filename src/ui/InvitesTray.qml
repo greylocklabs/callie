@@ -186,7 +186,7 @@ Popup {
                             PillButton {
                                 required property var modelData
                                 label: modelData.label
-                                hoverColor: Theme.answerHover
+                                hoverColor: AppTheme.answerHover
                                 enabled: !actions.busy
                                 Accessible.name: qsTr("%1 to %2").arg(modelData.label).arg(
                                                      invite.summary)
@@ -207,19 +207,19 @@ Popup {
 
                         PillButton {
                             label: qsTr("This event")
-                            hoverColor: Theme.answerHover
+                            hoverColor: AppTheme.answerHover
                             enabled: !actions.busy
                             onClicked: invite.answer(invite.pending, false)
                         }
                         PillButton {
                             label: qsTr("All events")
-                            hoverColor: Theme.answerHover
+                            hoverColor: AppTheme.answerHover
                             enabled: !actions.busy
                             onClicked: invite.answer(invite.pending, true)
                         }
                         PillButton {
                             label: qsTr("Cancel")
-                            hoverColor: Theme.answerHover
+                            hoverColor: AppTheme.answerHover
                             onClicked: invite.pending = ""
                         }
                     }

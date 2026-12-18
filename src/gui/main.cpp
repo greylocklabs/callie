@@ -10,9 +10,9 @@
 #include "ServerCalendarsController.h"
 #include "StartAtLoginSetting.h"
 #include "SubscriptionsController.h"
-#include "ThemeController.h"
 #include "ThemesController.h"
 #include "callie/PlaceSearch.h"
+#include "greylock/ui/Theme.h"
 
 #include "callie/AccountStore.h"
 #include "callie/CalDavSource.h"
@@ -191,13 +191,13 @@ int main(int argc, char *argv[])
     } else {
         callie::ThemesController::instance()->restore();
     }
-    for (const QString &warning : callie::ThemeController::instance()->warnings())
+    for (const QString &warning : greylock::ui::Theme::instance()->warnings())
         err << "callie-gui: theme: " << warning << "\n";
     err.flush();
 
     // Text as large as the desktop draws its own, and the Text size setting on top. A run for
     // screenshots keeps the theme's own, so they look the same on any desktop.
-    callie::ThemeController *theme = callie::ThemeController::instance();
+    greylock::ui::Theme *theme = greylock::ui::Theme::instance();
     const auto userTextScale = [&settings, theme] {
         theme->setUserTextScale(settings.textScale() / 100.0);
     };
@@ -205,7 +205,7 @@ int main(int argc, char *argv[])
     QObject::connect(&settings, &callie::Settings::textScaleChanged, theme, userTextScale);
     callie::DesktopTextScale desktopText;
     QObject::connect(&desktopText, &callie::DesktopTextScale::scaleChanged, theme,
-                     &callie::ThemeController::setDesktopTextScale);
+                     &greylock::ui::Theme::setDesktopTextScale);
     if (!parser.isSet(screenshotOption))
         desktopText.start();
 

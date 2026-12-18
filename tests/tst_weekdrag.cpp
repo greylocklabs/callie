@@ -1,6 +1,6 @@
+#include "AppTheme.h"
 #include "Clock.h"
 #include "EventModelForeign.h"
-#include "ThemeController.h"
 
 #include "callie/QueuedSource.h"
 #include "callie/SampleSource.h"
@@ -20,6 +20,7 @@
 #include <functional>
 
 Q_IMPORT_QML_PLUGIN(Callie_UiPlugin)
+Q_IMPORT_QML_PLUGIN(Greylock_UiPlugin)
 
 using namespace callie;
 using namespace Qt::StringLiterals;
@@ -644,7 +645,7 @@ void TestWeekDrag::hoursFitTheWorkingDay()
 
     // A short one stops at the shortest hour, and scrolls to the rest.
     window->resize(1280, 500);
-    QTRY_COMPARE(hour(), ThemeController::instance()->minHourHeight());
+    QTRY_COMPARE(hour(), callie::AppTheme::instance()->minHourHeight());
     QCOMPARE(top(), 8 * 60 + 30);
 }
 
