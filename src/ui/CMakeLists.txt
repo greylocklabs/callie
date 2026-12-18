@@ -73,7 +73,6 @@ qt_add_qml_module(callieui
         MoveChoice.qml
         DragPager.qml
         EventMover.qml
-        WhichKey.qml
         KeyHelp.qml
         AllDayChip.qml
         ZonePicker.qml
