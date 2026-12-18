@@ -918,7 +918,13 @@ ApplicationWindow {
 
     LazyPopup {
         id: updateDialog
-        sourceComponent: UpdateDialog {}
+        sourceComponent: UpdateDialog {
+            appName: "Callie"
+            version: Release.version
+            update: Release.update
+            updatePage: Release.updatePage
+            command: "callie upgrade"
+        }
     }
 
     LazyPopup {

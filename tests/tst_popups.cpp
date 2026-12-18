@@ -32,7 +32,10 @@ void TestPopups::opensAndClosesWithItsButton_data()
     for (const char *popup :
          {"AboutDialog { }", "ImportDialog { }", "KeyHelp { actions: [] }", "LookEditor { }",
           "MoveChoice { }", "ReportDialog { }", "SearchPopup { }", "SubscribeDialog { }",
-          "ThemeEditor { }", "SettingsDialog { }", "UpdateDialog { }", "WhatsNewDialog { }"})
+          "ThemeEditor { }", "SettingsDialog { }",
+          "UpdateDialog { appName: \"Callie\"; version: \"1.0\"; update: \"1.1\"; "
+          "updatePage: \"https://example.org\"; command: \"callie upgrade\" }",
+          "WhatsNewDialog { }"})
         QTest::newRow(popup) << QString::fromLatin1(popup);
 }
 
