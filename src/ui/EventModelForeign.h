@@ -4,7 +4,6 @@
 #include "callie/ContactBook.h"
 #include "callie/EventModel.h"
 #include "callie/InvitesModel.h"
-#include "callie/MonthModel.h"
 #include "callie/PlaceSearch.h"
 #include "callie/SearchModel.h"
 #include "callie/Settings.h"
@@ -45,13 +44,6 @@ struct SearchModelForeign
     Q_GADGET
     QML_FOREIGN(callie::SearchModel)
     QML_NAMED_ELEMENT(SearchModel)
-};
-
-struct MonthModelForeign
-{
-    Q_GADGET
-    QML_FOREIGN(callie::MonthModel)
-    QML_NAMED_ELEMENT(MonthModel)
 };
 
 /// The user's preferences as a QML singleton. main.cpp picks the instance;

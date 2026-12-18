@@ -85,7 +85,6 @@ qt_add_qml_module(callieui
         ReportDialog.qml
         SubscribeDialog.qml
         SubscriptionsSection.qml
-        DatePicker.qml
         CustomRepeat.qml
         EventEditor.qml
         InvitesTray.qml

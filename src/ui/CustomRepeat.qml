@@ -192,6 +192,10 @@ Column {
             labelWidth: root.editor.labelWidth
 
             DatePicker {
+
+                firstDay: Settings.firstDayOfWeek
+
+                today: Settings.times.date(Clock.now)
                 visible: root.hasUntil
                 day: root.hasUntil ? root.custom.until : root.editor.startDay
                 onPicked: day => root.editor.setCustom({

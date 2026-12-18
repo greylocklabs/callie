@@ -143,8 +143,6 @@ add_library(calliecore STATIC
     callie/Contact.h
     callie/ContactBook.h
     ContactBook.cpp
-    callie/MonthModel.h
-    MonthModel.cpp
     callie/Account.h
     callie/AccountStore.h
     AccountStore.cpp
