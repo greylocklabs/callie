@@ -42,6 +42,7 @@ private Q_SLOTS:
     void aFailedReconciliationKeepsTheAttemptHeld();
     void aCopyThatDoesNotComeDownKeepsTheChangeWaiting();
     void aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting();
+    void aFetchNeverFinishedLeavesTheChangeWaiting();
     void aPendingFullListingIsNotFetched();
     void changesWaitWhileTheServerIsDown();
     void oneCalendarFailingKeepsTheOthers();
@@ -690,14 +691,17 @@ void TestCalDavSource::aDeleteThatLandedLateIsNotAConflict()
     up(delayed); // The delete lands late, as it was sent.
 
     QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
     expireLunch();
     sync();
 
-    // The server only agreed with the delete: nothing changed elsewhere.
+    // The server only agreed with the delete: nothing changed elsewhere, and
+    // nothing here was rewritten or announced.
     QCOMPARE(countRequests("DELETE"), deletes + 1);
     QVERIFY(m_source->waitingChanges().isEmpty());
     QCOMPARE(errors.size(), 0);
     QVERIFY(week().isEmpty());
+    QCOMPARE(changed.size(), 0);
 }
 
 void TestCalDavSource::aCreatedEventThatLandedLateIsNotAConflict()
@@ -959,6 +963,67 @@ void TestCalDavSource::aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting()
     QVERIFY(m_source->waitingChanges().isEmpty());
     QCOMPARE(errors.size(), 0);
     QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aFetchNeverFinishedLeavesTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+    m_server->putElsewhere("work", "lunch.ics", calendarText("lunch", "Final", 15));
+
+    // The app quits while the copy that would settle the held change is still
+    // on its way: the multiget is left unanswered.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget"))
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return landed(request);
+    };
+    m_source->setTransferTimeout(5000);
+    expireLunch();
+    const qsizetype fetches = countRequests("REPORT", "calendar-multiget");
+    m_source->refresh();
+    QTRY_VERIFY(countRequests("REPORT", "calendar-multiget") == fetches + 1);
+
+    // Until the copy comes down, the change is still waiting on disk.
+    QFile file(m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QVERIFY(state[u"pending"_s].toObject().contains(u"lunch.ics"_s));
+
+    // Restarted, the held change is settled from the copy that does come down.
+    m_source.reset();
+    m_server->server.replier = landed;
+    m_network = std::make_unique<QNetworkAccessManager>();
+    m_source = std::make_unique<CalDavSource>(m_dir->path(), m_network.get(), m_tokens.get());
+    m_source->setAccounts({{u"me@example.com"_s, m_server->url(), u"me"_s}});
+    m_source->setTransferTimeout(150);
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 1);
+    QCOMPARE(week().first().summary, u"Final"_s);
+    QCOMPARE(week().first().start.time(), QTime(15, 0));
 }
 
 void TestCalDavSource::aPendingFullListingIsNotFetched()
