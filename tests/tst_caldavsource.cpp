@@ -37,6 +37,7 @@ private Q_SLOTS:
     void anIntermediateVersionDoesNotResolveAnAttempt();
     void aWriteThatLandedLateIsNotAConflict();
     void aDeleteThatLandedLateIsNotAConflict();
+    void aCreatedEventThatLandedLateIsNotAConflict();
     void aRecreatedEventSurvivesADelayedDelete();
     void aFailedReconciliationKeepsTheAttemptHeld();
     void aCopyThatDoesNotComeDownKeepsTheChangeWaiting();
@@ -74,6 +75,7 @@ private Q_SLOTS:
 private:
     void sync();
     void expireLunch();
+    void expirePending(const QString &fileName);
     [[nodiscard]] QList<Event> week() const;
     [[nodiscard]] QString calendarId(const QString &name) const;
     /// How many requests matched, for what a round should and should not send.
@@ -133,15 +135,20 @@ void TestCalDavSource::sync()
 
 void TestCalDavSource::expireLunch()
 {
+    expirePending(u"lunch.ics"_s);
+}
+
+void TestCalDavSource::expirePending(const QString &fileName)
+{
     const QString statePath = m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s);
     QFile file(statePath);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
     file.close();
-    QJsonObject pending = state[u"pending"].toObject();
-    QJsonObject held = pending[u"lunch.ics"].toObject();
+    QJsonObject pending = state[u"pending"_s].toObject();
+    QJsonObject held = pending[fileName].toObject();
     held.insert(u"inFlight"_s, QDateTime::currentDateTimeUtc().toSecsSinceEpoch() - 16 * 60);
-    pending.insert(u"lunch.ics"_s, held);
+    pending.insert(fileName, held);
     state.insert(u"pending"_s, pending);
     QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write(QJsonDocument(state).toJson());
@@ -691,6 +698,54 @@ void TestCalDavSource::aDeleteThatLandedLateIsNotAConflict()
     QVERIFY(m_source->waitingChanges().isEmpty());
     QCOMPARE(errors.size(), 0);
     QVERIFY(week().isEmpty());
+}
+
+void TestCalDavSource::aCreatedEventThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    EventDraft draft;
+    draft.calendarId = calendarId(u"Work"_s);
+    draft.id = u"dentist"_s;
+    draft.summary = u"Dentist"_s;
+    draft.start = kMonday.addDays(3).addSecs(15 * 3600);
+    draft.end = draft.start.addSecs(3600);
+    QVERIFY(outcome([&](auto done) { m_source->createEvent(draft, done); }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync(); // The send gets no answer, so the change is held back.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    up(delayed); // The creation lands late, as it was sent.
+
+    const QString copy = m_dir->filePath(u"me@example.com/work/dentist.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expirePending(u"dentist.ics"_s);
+    sync();
+
+    // The event is on the server as it was made: no conflict was made
+    // anywhere, nothing is sent again, and the copy kept here is left as it is.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                .items.value("/dav/calendars/me/work/dentist.ics")
+                .data.contains("SUMMARY:Dentist"));
+    QCOMPARE(week().size(), 2);
+    QVERIFY(std::ranges::any_of(week(),
+                                [](const Event &each) { return each.summary == u"Dentist"_s; }));
 }
 
 void TestCalDavSource::aRecreatedEventSurvivesADelayedDelete()
