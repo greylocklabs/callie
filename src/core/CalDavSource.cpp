@@ -1073,9 +1073,10 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     };
     QStringList movedOn;
     QStringList rebased;
-    // Reconciled by taking the server's version. Whether that version is
-    // Callie's own late write is settled only once its copy comes down.
-    QStringList unproven;
+    // Reconciled by taking the server's version, with the change kept aside to
+    // go back to waiting: whether that version is Callie's own late write is
+    // settled only once its copy comes down.
+    QHash<QString, Waiting> unproven;
     QHash<QString, Remote> previous;
     for (const DavItem &item : changed) {
         const QString fileName = fileOf.value(item.href.toString());
@@ -1092,10 +1093,10 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
             continue;
         }
         previous.insert(fileName, state.files.value(fileName));
+        unproven.insert(fileName, *waiting);
         state.pending.erase(waiting);
         state.files.insert(fileName, {item.href, item.etag});
         movedOn << fileName;
-        unproven << fileName;
     }
     for (const QUrl &href : removed) {
         const QString fileName = fileOf.value(href.toString());
@@ -1149,7 +1150,8 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
             continue;
         wanted << item.href;
     }
-    const auto restoreUnwritten = [previous](State &state, const QSet<QString> &applied) {
+    const auto restoreUnwritten = [previous, unproven](State &state, const QSet<QString> &applied,
+                                                       bool rehold) {
         for (auto it = previous.cbegin(); it != previous.cend(); ++it) {
             if (applied.contains(it.key()) || state.pending.contains(it.key()))
                 continue;
@@ -1157,6 +1159,17 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                 state.files.insert(it.key(), it.value());
             else
                 state.files.remove(it.key());
+            // A copy that never came down leaves the change as it was, so a
+            // later round settles it rather than writing over it in silence.
+            const auto waiting = unproven.constFind(it.key());
+            if (waiting == unproven.cend())
+                continue;
+            Waiting back = *waiting;
+            // The release after a read that counts as a success would send it
+            // over a version never read, so it is held once more.
+            if (rehold)
+                back.inFlight = QDateTime::currentDateTimeUtc().toSecsSinceEpoch();
+            state.pending.insert(it.key(), back);
         }
     };
     const QPointer<CalDavSource> self(this);
@@ -1167,14 +1180,8 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                           return;
                       State state = readState(folder.path);
                       if (error) {
-                          restoreUnwritten(state, {});
+                          restoreUnwritten(state, {}, false);
                           writeState(folder.path, state);
-                          // Nothing came down to show whether a write landed,
-                          // so the change is still reported.
-                          if (!unproven.isEmpty())
-                              Q_EMIT self->errorOccurred(
-                                  tr("An event was changed elsewhere at the same time, so Callie "
-                                     "kept that version."));
                           done(error.message);
                           return;
                       }
@@ -1227,7 +1234,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                               touched = true;
                           }
                       }
-                      restoreUnwritten(state, applied);
+                      restoreUnwritten(state, applied, problem.isEmpty());
                       if (!token.isEmpty())
                           state.syncToken = token;
                       writeState(folder.path, state);

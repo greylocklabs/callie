@@ -39,6 +39,8 @@ private Q_SLOTS:
     void aDeleteThatLandedLateIsNotAConflict();
     void aRecreatedEventSurvivesADelayedDelete();
     void aFailedReconciliationKeepsTheAttemptHeld();
+    void aCopyThatDoesNotComeDownKeepsTheChangeWaiting();
+    void aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting();
     void aPendingFullListingIsNotFetched();
     void changesWaitWhileTheServerIsDown();
     void oneCalendarFailingKeepsTheOthers();
@@ -437,6 +439,8 @@ void TestCalDavSource::aServerThatClosesTheConnectionHoldsTheChange()
     const qsizetype puts = countRequests("PUT");
 
     sync(); // The request went out and the connection dropped: held back.
+    // Qt re-sends a request once when the connection dies without an answer,
+    // so the wire can see more copies than the one Callie sent.
     QVERIFY(countRequests("PUT") > puts);
     QVERIFY(!m_source->lastError().isEmpty());
     QVERIFY(!m_source->waitingChanges().isEmpty());
@@ -783,6 +787,123 @@ void TestCalDavSource::aFailedReconciliationKeepsTheAttemptHeld()
     sync();
     QCOMPARE(countRequests("PUT"), puts + 2);
     QVERIFY(m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aCopyThatDoesNotComeDownKeepsTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    // The copy cannot be fetched while the attempt is reconciled.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget"))
+            return FakeHttpServer::Reply{503, "busy", {}, "text/plain"};
+        return landed(request);
+    };
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The change goes back to waiting: nothing is sent again, nothing is
+    // written over it, and no conflict is claimed over a copy never seen.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(!m_source->lastError().isEmpty());
+
+    // When the copy comes down at last and is Callie's own, all settles quietly.
+    m_server->server.replier = landed;
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    // The multiget answer leaves the event out, as a server can when the
+    // event is in its listing but not in its answer.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        FakeHttpServer::Reply reply = landed(request);
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget")) {
+            const QList<QString> parts =
+                QString::fromUtf8(reply.body).split(u"<d:response>"_s, Qt::KeepEmptyParts);
+            QString out = parts.first();
+            for (qsizetype i = 1; i < parts.size(); ++i) {
+                if (!parts.at(i).contains(u"lunch.ics"_s))
+                    out += u"<d:response>"_s + parts.at(i);
+            }
+            reply.body = out.toUtf8();
+        }
+        return reply;
+    };
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The change waits for its copy: the round must not send it over a
+    // version it never read, nor claim a conflict over one.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(m_source->lastError().isEmpty());
+
+    // The next read brings the copy down, and Callie's own lands in silence.
+    m_server->server.replier = landed;
+    expireLunch();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
 }
 
 void TestCalDavSource::aPendingFullListingIsNotFetched()
