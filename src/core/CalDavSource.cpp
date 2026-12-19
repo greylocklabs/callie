@@ -1079,7 +1079,11 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     QHash<QString, Waiting> unproven;
     QHash<QString, Remote> previous;
     for (const DavItem &item : changed) {
-        const QString fileName = fileOf.value(item.href.toString());
+        // A change made here has no version to be looked up by until it has
+        // reached the server once: an event made here that never got an answer
+        // is found by the name its copy would have, the way the wanted loop
+        // below finds copies of changes still waiting.
+        const QString fileName = fileOf.value(item.href.toString(), fileNameOf(item.href));
         auto waiting = state.pending.find(fileName);
         if (fileName.isEmpty() || waiting == state.pending.end() || !expired(*waiting) ||
             movedOn.contains(fileName) || rebased.contains(fileName) || item.etag.isEmpty() ||
