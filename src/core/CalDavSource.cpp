@@ -922,7 +922,7 @@ void CalDavSource::pushNext(CalDavClient *client, const Folder &folder, QSet<QSt
                            if (!error)
                                next({}, true);
                            else if (later(error))
-                               failed(error.message, error.status == 0);
+                               failed(error.message, error.unanswered());
                            else
                                refused(error);
                        });
@@ -945,7 +945,7 @@ void CalDavSource::pushNext(CalDavClient *client, const Folder &folder, QSet<QSt
                     if (!error)
                         next({href, etag}, false);
                     else if (later(error))
-                        failed(error.message, error.status == 0);
+                        failed(error.message, error.unanswered());
                     else
                         refused(error);
                 });
