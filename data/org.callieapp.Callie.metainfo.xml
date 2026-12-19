@@ -42,6 +42,15 @@
   </categories>
 
   <releases>
+    <release version="0.7.15" date="2026-12-19">
+      <description>
+        <ul>
+          <li>The arrows on the previous and next buttons and beside each account's calendars come to a clean point, as Jot's do.</li>
+          <li>Plain buttons stand on a deeper edge, as tall as the primary ones look, and a second click on a dropdown or a date closes it.</li>
+          <li>Closing the theme colors with the X or Escape goes back to Settings, as Done does.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.14" date="2026-12-11">
       <description>
         <ul>
