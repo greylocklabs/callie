@@ -1073,6 +1073,9 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     };
     QStringList movedOn;
     QStringList rebased;
+    // Reconciled by taking the server's version. Whether that version is
+    // Callie's own late write is settled only once its copy comes down.
+    QStringList unproven;
     QHash<QString, Remote> previous;
     for (const DavItem &item : changed) {
         const QString fileName = fileOf.value(item.href.toString());
@@ -1092,6 +1095,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
         state.pending.erase(waiting);
         state.files.insert(fileName, {item.href, item.etag});
         movedOn << fileName;
+        unproven << fileName;
     }
     for (const QUrl &href : removed) {
         const QString fileName = fileOf.value(href.toString());
@@ -1106,16 +1110,23 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
             rebased << fileName;
             continue;
         }
+        const bool deleted = waiting->removed;
         previous.insert(fileName, state.files.value(fileName));
         state.files.remove(fileName);
         state.pending.erase(waiting);
         movedOn << fileName;
-    }
-    for (const QString &fileName : movedOn) {
-        qCInfo(lcSync) << "the server changed" << fileName
-                       << "while a change waited here; keeping the server's version";
-        Q_EMIT errorOccurred(
-            tr("An event was changed elsewhere at the same time, so Callie kept that version."));
+        // A delete that got no answer but landed late is the server agreeing
+        // with what was asked; only an edit that found the event gone is a
+        // change made elsewhere.
+        if (deleted) {
+            qCInfo(lcSync) << "a delete of" << fileName
+                           << "got no answer but landed anyway; keeping it";
+        } else {
+            qCInfo(lcSync) << "the server dropped" << fileName
+                           << "while a change waited here; keeping the server's version";
+            Q_EMIT errorOccurred(tr(
+                "An event was changed elsewhere at the same time, so Callie kept that version."));
+        }
     }
     for (const QString &fileName : rebased)
         qCInfo(lcSync) << "the server moved after an unanswered send of" << fileName
@@ -1150,7 +1161,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     };
     const QPointer<CalDavSource> self(this);
     client->fetch(state.url, wanted,
-                  [self, folder, removed, token, done, fileOf,
+                  [self, folder, removed, token, done, fileOf, unproven,
                    restoreUnwritten](const QList<DavItem> &items, const DavError &error) {
                       if (!self)
                           return;
@@ -1158,20 +1169,53 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                       if (error) {
                           restoreUnwritten(state, {});
                           writeState(folder.path, state);
+                          // Nothing came down to show whether a write landed,
+                          // so the change is still reported.
+                          if (!unproven.isEmpty())
+                              Q_EMIT self->errorOccurred(
+                                  tr("An event was changed elsewhere at the same time, so Callie "
+                                     "kept that version."));
                           done(error.message);
                           return;
                       }
                       QString problem;
                       QSet<QString> applied;
+                      bool touched = false;
                       for (const DavItem &item : items) {
                           const QString fileName =
                               fileOf.value(item.href.toString(), fileNameOf(item.href));
                           if (state.pending.contains(fileName))
                               continue;
-                          if (self->writeFile(folder, fileName, item.data, &problem)) {
-                              state.files.insert(fileName, {item.href, item.etag});
-                              applied.insert(fileName);
+                          // What is kept here can already be the server's copy:
+                          // a write of Callie's own that got no answer and landed
+                          // late reads back as it went out. Such a copy is taken
+                          // in silence, with nothing rewritten over it.
+                          QFile kept(folder.path + u'/' + fileName);
+                          QByteArray here =
+                              kept.open(QIODevice::ReadOnly) ? kept.readAll() : QByteArray();
+                          // What comes down is read out of XML, which folds line
+                          // endings and trims; the copy kept here goes through the
+                          // same before the two are compared.
+                          here = here.replace("\r\n", "\n").replace('\r', '\n').trimmed();
+                          const bool landed = here == item.data;
+                          if (!landed) {
+                              if (!self->writeFile(folder, fileName, item.data, &problem))
+                                  continue;
+                              touched = true;
+                              if (unproven.contains(fileName)) {
+                                  qCInfo(lcSync) << "the server changed" << fileName
+                                                 << "while a change waited here; keeping the "
+                                                    "server's version";
+                                  Q_EMIT self->errorOccurred(
+                                      tr("An event was changed elsewhere at the same time, so "
+                                         "Callie kept that version."));
+                              }
+                          } else if (unproven.contains(fileName)) {
+                              qCInfo(lcSync) << "a write of" << fileName
+                                             << "got no answer but landed anyway; keeping it";
                           }
+                          state.files.insert(fileName, {item.href, item.etag});
+                          applied.insert(fileName);
                       }
                       for (const QUrl &href : removed) {
                           const QString fileName = fileOf.value(href.toString());
@@ -1180,13 +1224,14 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                           if (self->removeFile(folder, fileName, &problem)) {
                               state.files.remove(fileName);
                               applied.insert(fileName);
+                              touched = true;
                           }
                       }
                       restoreUnwritten(state, applied);
                       if (!token.isEmpty())
                           state.syncToken = token;
                       writeState(folder.path, state);
-                      if (!applied.isEmpty())
+                      if (touched)
                           Q_EMIT self->changed();
                       if (!items.isEmpty())
                           qCInfo(lcSync) << "fetched" << items.size() << "events from" << folder.id;

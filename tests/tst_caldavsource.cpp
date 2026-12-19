@@ -33,6 +33,8 @@ private Q_SLOTS:
     void aNewerChangeSurvivesADelayedAnswer();
     void aChangeDuringAnUnansweredSendSurvivesItsAnswer();
     void anIntermediateVersionDoesNotResolveAnAttempt();
+    void aWriteThatLandedLateIsNotAConflict();
+    void aDeleteThatLandedLateIsNotAConflict();
     void aRecreatedEventSurvivesADelayedDelete();
     void aFailedReconciliationKeepsTheAttemptHeld();
     void aPendingFullListingIsNotFetched();
@@ -545,12 +547,85 @@ void TestCalDavSource::anIntermediateVersionDoesNotResolveAnAttempt()
     QCOMPARE(week().first().start.time(), QTime(13, 0));
 
     // Once expired, a full read adopts the final version without another PUT.
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
     expireLunch();
     sync();
     QCOMPARE(countRequests("PUT"), puts + 1);
     QVERIFY(m_source->waitingChanges().isEmpty());
     QCOMPARE(week().first().summary, u"Final"_s);
     QCOMPARE(week().first().start.time(), QTime(15, 0));
+    // The version that landed is not the one sent here, so the user hears
+    // that the event changed elsewhere.
+    QCOMPARE(errors.size(), 1);
+}
+
+void TestCalDavSource::aWriteThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The version on the server is the one Callie sent: no conflict was made
+    // anywhere, and the copy kept here is left as it is.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aDeleteThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "DELETE" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) { m_source->deleteEvent(lunch, false, done); }).isEmpty());
+    const qsizetype deletes = countRequests("DELETE");
+    sync();
+    up(delayed); // The delete lands late, as it was sent.
+
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The server only agreed with the delete: nothing changed elsewhere.
+    QCOMPARE(countRequests("DELETE"), deletes + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QVERIFY(week().isEmpty());
 }
 
 void TestCalDavSource::aRecreatedEventSurvivesADelayedDelete()
