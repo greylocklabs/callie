@@ -3,6 +3,18 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Changed
+
+- A sync round in which nothing changed on the server no longer downloads every event again,
+  rewrites the local copies or reloads the models.
+
+### Fixed
+
+- A change sent to a slow server waits for its first send to land instead of racing a second copy
+  of itself, and a write that lands late is no longer reported as a change made elsewhere.
+
 ## 0.7.15 - 2026-12-19
 
 ### Changed
