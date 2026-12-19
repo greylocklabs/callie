@@ -3,11 +3,14 @@
 #include "CalDavClient.h"
 #include "VdirSource.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QSet>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <memory>
 
 class QNetworkAccessManager;
 
@@ -58,6 +61,10 @@ public:
     /// in `settings`, on this computer only.
     void followLooks(Settings *settings);
 
+    /// How long one request may take before Callie gives up on it. Tests
+    /// shorten it so a send that never answers fails quickly.
+    void setTransferTimeout(int ms);
+
     /// Makes a calendar on an account's server and a copy here, then calls
     /// `done` with its id, or an error. The account must have synced once.
     void createCalendar(const QString &accountId, const QString &name, const QColor &color,
@@ -67,6 +74,8 @@ public:
     void removeCalendar(const QString &calendarId, std::function<void(const QString &)> done);
 
     /// Sends what is waiting and brings down what changed, for every account.
+    /// One that is already under way is left to finish; only changes made
+    /// here meanwhile are worth another round behind it.
     void refresh() override;
 
     [[nodiscard]] bool syncing() const override { return !m_running.isEmpty(); }
@@ -95,6 +104,12 @@ private:
     {
         bool removed = false;
         qint64 seq = 0;
+        /// The local sequence carried by an unanswered send, which can be
+        /// older than the change now waiting.
+        qint64 sentSeq = 0;
+        /// When a send got no answer at all. The change is left alone until
+        /// a full read after this expires, so two copies cannot race each other.
+        qint64 inFlight = 0;
     };
     /// What is kept about a calendar beside its folder.
     struct State
@@ -105,6 +120,13 @@ private:
         /// and no longer synced.
         bool gone = false;
         QString syncToken;
+        /// The tag the listing gave for the calendar when it was last read
+        /// from the server, so the next listing can tell whether anything
+        /// changed without reading it again.
+        QString listTag;
+        /// When the folder was last read from the server, which bounds how
+        /// long a matching tag is trusted to mean nothing changed.
+        QDateTime pulledAt;
         QHash<QString, Remote> files;
         QHash<QString, Waiting> pending;
         /// A new name or color not sent yet, as the `seq` it was given, and
@@ -113,6 +135,17 @@ private:
         bool lookName = false;
         bool lookColor = false;
         qint64 seq = 0;
+    };
+    /// One account's round of folder work, shared by the lanes that carry it out.
+    struct Round
+    {
+        QList<Folder> todo;
+        QList<DavCalendar> calendars;
+        QStringList errors;
+        /// Lanes still to finish; the last one ends the round.
+        int lanes = 0;
+        int checked = 0;
+        int read = 0;
     };
     /// What is kept about an account beside its calendars.
     struct AccountState
@@ -139,16 +172,36 @@ private:
     void scan();
     void sync(const Account &account);
     void finish(const Account &account, const QString &error);
+    /// Whether an account has changes or looks not sent yet, which are worth
+    /// a round even while one is under way.
+    [[nodiscard]] bool hasWaiting(const QString &accountId) const;
     /// Makes the folders match the server's calendars; returns what the user
     /// should hear about, such as a calendar gone with changes not sent.
     QStringList updateCalendars(const Account &account, const QList<DavCalendar> &calendars);
-    void syncFolders(const Account &account, QList<Folder> folders, QStringList errors);
+    void syncFolders(const Account &account, const QList<DavCalendar> &calendars,
+                     QList<Folder> folders, QStringList errors);
+    /// Reads the next folder that needs it, or ends the round when the lanes
+    /// have taken them all.
+    void syncNextFolder(const Account &account, const std::shared_ptr<Round> &round,
+                        CalDavClient *client);
+    /// Keeps the tag a folder was read under, so the next listing can tell
+    /// whether anything changed. Nothing is kept for a server with no tag.
+    void recordPull(const Folder &folder, const QString &tag);
     /// Sends the names and colors changed in `folders`, then calls `done`
     /// with what went wrong.
     void sendLooks(CalDavClient *client, QList<Folder> folders, QStringList errors,
                    std::function<void(const QStringList &errors)> done);
+    /// Sends the waiting changes one at a time, holding back those whose last
+    /// send got no answer and carrying on with the rest.
     void push(CalDavClient *client, const Folder &folder, Done done);
-    void pull(CalDavClient *client, const Folder &folder, Done done);
+    void pushNext(CalDavClient *client, const Folder &folder, QSet<QString> blocked,
+                  QStringList errors, Done done);
+    /// Whether an unanswered attempt is old enough to reconcile with a full read.
+    [[nodiscard]] static bool expired(const Waiting &waiting);
+    [[nodiscard]] static bool hasExpired(const State &state);
+    /// Releases expired attempts after their full read succeeded.
+    void releaseExpired(const Folder &folder);
+    void pull(CalDavClient *client, const Folder &folder, bool fresh, Done done);
     /// Brings down `changed` and takes away `removed`. A `whole` listing also
     /// takes away whatever it leaves out.
     void apply(CalDavClient *client, const Folder &folder, const QList<DavItem> &changed,
@@ -168,11 +221,15 @@ private:
     QString m_root;
     QPointer<QNetworkAccessManager> m_network;
     TokenStore *m_tokens;
+    /// How long one request may take; see setTransferTimeout.
+    int m_transferTimeout = 30000;
     QList<Account> m_accounts;
     QHash<QString, CalDavClient *> m_clients;
     /// Accounts syncing, and those asked to sync again once they finish.
     QSet<QString> m_running;
     QSet<QString> m_again;
+    /// When each account's round started, for the log line that ends it.
+    QHash<QString, QElapsedTimer> m_started;
     /// Accounts whose calendars are being made or deleted, and the changes
     /// waiting for a sync to finish.
     QSet<QString> m_changing;

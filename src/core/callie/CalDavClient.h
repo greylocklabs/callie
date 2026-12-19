@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QList>
+#include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
@@ -11,7 +12,6 @@
 #include <functional>
 
 class QNetworkAccessManager;
-class QNetworkReply;
 
 namespace callie {
 
@@ -52,12 +52,24 @@ struct DavError
 {
     int status = 0;
     QString message;
+    /// What the network said of it, for a failure with no response to read.
+    QNetworkReply::NetworkError code = QNetworkReply::NoError;
 
     explicit operator bool() const { return !message.isEmpty(); }
     /// The name or password was turned down.
     [[nodiscard]] bool isAuth() const { return status == 401; }
     /// The event changed on the server since it was read.
     [[nodiscard]] bool isConflict() const { return status == 412; }
+    /// The request went out and no verdict came back, so a write may still be
+    /// running on the server and a second copy could race it. What never left
+    /// this machine, like a refused connection, cannot be running anywhere.
+    [[nodiscard]] bool unanswered() const
+    {
+        return code == QNetworkReply::TimeoutError ||
+               code == QNetworkReply::OperationCanceledError ||
+               code == QNetworkReply::RemoteHostClosedError ||
+               code == QNetworkReply::ProtocolFailure;
+    }
 };
 
 /// The CalDAV requests Callie makes (RFC 4791 and 6578), over Basic
@@ -70,6 +82,9 @@ public:
     explicit CalDavClient(QNetworkAccessManager *network, QObject *parent = nullptr);
 
     void setCredentials(const QString &user, const QString &password);
+
+    /// How long one request may take before the client gives up on it.
+    void setTransferTimeout(int ms) { m_transferTimeout = ms; }
 
     /// Whether a redirect from `from` to `to` is followed: never from https
     /// down to http.
@@ -139,6 +154,8 @@ private:
     /// The hosts the password goes to: the server's own, and those it names in
     /// its signed-in answers. Redirects elsewhere go without it.
     QSet<QString> m_trusted;
+    /// How long one request may take; see setTransferTimeout.
+    int m_transferTimeout = 30000;
 };
 
 } // namespace callie

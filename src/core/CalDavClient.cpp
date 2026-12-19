@@ -175,18 +175,23 @@ QList<CalDavClient::Response> CalDavClient::multistatus(const QByteArray &xml, c
 DavError CalDavClient::failure(QNetworkReply *reply) const
 {
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QNetworkReply::NetworkError code = reply->error();
     if (status == 401)
-        return {status, tr("The server turned down the name or password. iCloud, Fastmail and "
-                           "others need an app password, made in the account's own settings.")};
+        return {status,
+                tr("The server turned down the name or password. iCloud, Fastmail and "
+                   "others need an app password, made in the account's own settings."),
+                code};
     if (status == 412)
-        return {status, tr("The event was changed elsewhere in the meantime.")};
+        return {status, tr("The event was changed elsewhere in the meantime."), code};
     if (status == 403)
-        return {status, tr("The server does not allow that.")};
+        return {status, tr("The server does not allow that."), code};
     if (status >= 400)
-        return {status, tr("The server answered %1 for %2.")
-                            .arg(status)
-                            .arg(reply->url().toString(QUrl::RemoveUserInfo))};
-    return {0, reply->errorString()};
+        return {status,
+                tr("The server answered %1 for %2.")
+                    .arg(status)
+                    .arg(reply->url().toString(QUrl::RemoveUserInfo)),
+                code};
+    return {0, reply->errorString(), code};
 }
 
 void CalDavClient::send(const QByteArray &method, const QUrl &url, const QByteArray &body,
@@ -208,7 +213,7 @@ void CalDavClient::send(const QByteArray &method, const QUrl &url, const QByteAr
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(30000);
+    request.setTransferTimeout(m_transferTimeout);
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       u"Callie/"_s + QCoreApplication::applicationVersion());
     // Only to hosts the account trusts, so a redirect cannot carry it off.

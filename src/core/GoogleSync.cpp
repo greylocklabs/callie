@@ -499,13 +499,17 @@ void GoogleSync::start(const std::shared_ptr<Run> &run)
                     finish(run);
                     return;
                 }
+                const QList<GoogleCalendar> before = m_cache.calendars(run->account);
                 if (!m_cache.setCalendars(run->account, calendars)) {
                     run->accountError = m_cache.errorString();
                     finish(run);
                     return;
                 }
-                // Names, colors and the list itself can change with no event changes.
-                Q_EMIT changed(run->account);
+                // Names, colors and the list itself can change with no event
+                // changes, but a list identical to the one kept does not call
+                // for every model to read the calendars again.
+                if (before != calendars)
+                    Q_EMIT changed(run->account);
                 run->pending = int(calendars.size());
                 if (run->pending == 0) {
                     finish(run);
@@ -575,7 +579,11 @@ void GoogleSync::syncCalendar(const std::shared_ptr<Run> &run, const QString &ca
                            .arg(calendarId)
                            .arg(changes.events.size())
                            .arg(syncToken.isEmpty() ? QStringLiteral(", full sync") : QString());
-                Q_EMIT changed(run->account);
+                // Nothing new calls for the models to read the calendar again.
+                // A full read is announced either way: it can take away what
+                // Google no longer returns, which an empty answer cannot show.
+                if (!changes.events.isEmpty() || syncToken.isEmpty())
+                    Q_EMIT changed(run->account);
             }
             calendarDone(run);
         });

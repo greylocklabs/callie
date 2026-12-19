@@ -109,6 +109,8 @@ private Q_SLOTS:
     void concurrentSyncsShareOneRun();
     void removedCalendarIsDropped();
     void calendarListChangeIsSignalled();
+    void aCalendarReorderIsSignalledOnce();
+    void aQuietSyncAnnouncesNothing();
     void outcomesAreRecorded();
     void forgottenAccountStoresNothing();
     void settingsAreReadOnceARun();
@@ -376,12 +378,53 @@ void TestGoogleSync::removedCalendarIsDropped()
 
 void TestGoogleSync::calendarListChangeIsSignalled()
 {
-    m_google->responses[u"/v3/users/me/calendarList"_s] = {{200, R"({"items":[]})"}};
+    m_google->on(u"calendars/me%40example.com/events"_s, 200, events("", "me-1"));
+    m_google->on(u"calendars/team/events"_s, 200, events("", "team-1"));
+    QCOMPARE(runSync(), QStringList());
+    // Team is dropped from the list: what kept it must hear about it.
+    m_google->responses[u"/v3/users/me/calendarList"_s] = {
+        {200, R"({"items":[{"id":"me@example.com","summary":"Me"}]})"}};
     QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
 
     QCOMPARE(runSync(), QStringList());
 
     QCOMPARE(changed.size(), 1);
+}
+
+void TestGoogleSync::aCalendarReorderIsSignalledOnce()
+{
+    syncOnce();
+    const QString mineToken = m_cache->syncToken(kAccount, kAccount.id);
+    const QString teamToken = m_cache->syncToken(kAccount, u"team"_s);
+    m_google->responses[u"/v3/users/me/calendarList"_s] = {
+        {200,
+         R"({"items":[{"id":"team","summary":"Team"},{"id":"me@example.com","summary":"Me"}]})"}};
+    QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
+
+    QCOMPARE(runSync(), QStringList());
+    QCOMPARE(changed.size(), 1);
+    const QList<GoogleCalendar> stored = m_cache->calendars(kAccount);
+    QCOMPARE(stored.at(0).id, u"team"_s);
+    QCOMPARE(stored.at(1).id, kAccount.id);
+
+    // The cache adopted the order, so the same answer is quiet next time.
+    QCOMPARE(runSync(), QStringList());
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(m_cache->syncToken(kAccount, kAccount.id), mineToken);
+    QCOMPARE(m_cache->syncToken(kAccount, u"team"_s), teamToken);
+}
+
+void TestGoogleSync::aQuietSyncAnnouncesNothing()
+{
+    m_google->on(u"calendars/me%40example.com/events"_s, 200, events("", "me-1"));
+    m_google->on(u"calendars/team/events"_s, 200, events("", "team-1"));
+    QCOMPARE(runSync(), QStringList());
+    // The list as it was, and no events changed: nothing to read again.
+    QSignalSpy changed(m_sync.get(), &GoogleSync::changed);
+
+    QCOMPARE(runSync(), QStringList());
+
+    QCOMPARE(changed.size(), 0);
 }
 
 void TestGoogleSync::outcomesAreRecorded()
@@ -748,9 +791,16 @@ void TestGoogleSync::importedInvitationsGoInWithoutTheirPeople()
     QTRY_COMPARE(count, 1);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(m_google->count(u"calendars/team/events/import"_s), 2);
-    const QByteArray retried = m_apiServer->requests.last().body;
-    QVERIFY(retried.contains("visit"));
-    QVERIFY(!retried.contains("organizer"));
+    // The last import, not merely the last request: a contacts read can land
+    // between the retry and here.
+    const auto &all = m_apiServer->requests;
+    const auto retried =
+        std::find_if(all.crbegin(), all.crend(), [](const FakeHttpServer::Request &request) {
+            return request.target.contains("events/import");
+        });
+    QVERIFY(retried != all.crend());
+    QVERIFY(retried->body.contains("visit"));
+    QVERIFY(!retried->body.contains("organizer"));
 
     // Turned down for any other reason, as a rate limit, it keeps its people and says why.
     m_google->responses.clear();

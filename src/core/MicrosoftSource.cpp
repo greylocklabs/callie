@@ -58,8 +58,12 @@ QString encoded(const QString &id)
 
 bool writeJson(const QString &path, const QJsonObject &json)
 {
-    QSaveFile file(path);
     const QByteArray data = QJsonDocument(json).toJson();
+    // Rewriting makes the folder watcher report a change that never happened.
+    QFile kept(path);
+    if (kept.open(QIODevice::ReadOnly) && kept.readAll() == data)
+        return true;
+    QSaveFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
@@ -78,8 +82,12 @@ QByteArray readFile(const QString &path)
 
 void writeMeta(const QString &path, const QString &value)
 {
-    QSaveFile file(path);
     const QByteArray data = value.toUtf8() + '\n';
+    // Rewriting makes the folder watcher report a change that never happened.
+    QFile kept(path);
+    if (kept.open(QIODevice::ReadOnly) && kept.readAll() == data)
+        return;
+    QSaveFile file(path);
     if (file.open(QIODevice::WriteOnly) && file.write(data) == data.size())
         file.commit();
 }
@@ -312,7 +320,6 @@ void MicrosoftSource::refresh()
     scan();
     for (const QString &account : std::as_const(m_accounts))
         sync(account);
-    VdirSource::refresh();
 }
 
 void MicrosoftSource::updateEvent(const Event &event, const EventEdit &edit, EditScope scope,

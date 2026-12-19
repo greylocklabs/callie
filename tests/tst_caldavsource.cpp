@@ -5,6 +5,9 @@
 #include "callie/Settings.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -22,12 +25,34 @@ private Q_SLOTS:
     void firstSyncBringsCalendarsDown();
     void changesGoUpAndComeDown();
     void serversWithoutTokensCompareVersions();
+    void aServerThatListsEverythingIsNotReadInFullAgain();
     void theServersVersionWinsAConflict();
+    void aChangeThatNeverGetsThroughIsLeftAlone();
+    void aStuckChangeDoesNotBlockTheOthers();
+    void aHeldChangeIsTriedAgainWhenItsAttemptExpires();
+    void aChangeWithTheNetworkDownIsNotHeld();
+    void aServerThatClosesTheConnectionHoldsTheChange();
+    void aNewerChangeSurvivesADelayedAnswer();
+    void aChangeDuringAnUnansweredSendSurvivesItsAnswer();
+    void anIntermediateVersionDoesNotResolveAnAttempt();
+    void aWriteThatLandedLateIsNotAConflict();
+    void aDeleteThatLandedLateIsNotAConflict();
+    void aCreatedEventThatLandedLateIsNotAConflict();
+    void aRecreatedEventSurvivesADelayedDelete();
+    void aFailedReconciliationKeepsTheAttemptHeld();
+    void aCopyThatDoesNotComeDownKeepsTheChangeWaiting();
+    void aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting();
+    void aFetchNeverFinishedLeavesTheChangeWaiting();
+    void aPendingFullListingIsNotFetched();
     void changesWaitWhileTheServerIsDown();
+    void oneCalendarFailingKeepsTheOthers();
     void wrongPasswordsSaySo();
     void aForgottenTokenStartsOver();
+    void anUnchangedCalendarIsLeftAlone();
+    void anUnchangedCalendarIsReadEverySoOften();
     void busyOrSignedOutServersKeepTheChange();
     void aChangeMadeWhileOneGoesUpGoesToo();
+    void aRefreshWhileOneRunsWaitsForTheNextTimer();
     void removingAnAccountStopsItsSync();
     void aCalendarGoneKeepsChangesNotSent();
     void anotherServerStartsAfresh();
@@ -50,8 +75,14 @@ private Q_SLOTS:
 
 private:
     void sync();
+    void expireLunch();
+    void expirePending(const QString &fileName);
     [[nodiscard]] QList<Event> week() const;
     [[nodiscard]] QString calendarId(const QString &name) const;
+    /// How many requests matched, for what a round should and should not send.
+    [[nodiscard]] qsizetype countRequests(const QByteArray &method,
+                                          const QByteArray &bodyContains = {},
+                                          const QByteArray &target = {}) const;
 
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<FakeCalDavServer> m_server;
@@ -103,6 +134,28 @@ void TestCalDavSource::sync()
     QVERIFY(synced.wait(5000));
 }
 
+void TestCalDavSource::expireLunch()
+{
+    expirePending(u"lunch.ics"_s);
+}
+
+void TestCalDavSource::expirePending(const QString &fileName)
+{
+    const QString statePath = m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s);
+    QFile file(statePath);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QJsonObject pending = state[u"pending"_s].toObject();
+    QJsonObject held = pending[fileName].toObject();
+    held.insert(u"inFlight"_s, QDateTime::currentDateTimeUtc().toSecsSinceEpoch() - 16 * 60);
+    pending.insert(fileName, held);
+    state.insert(u"pending"_s, pending);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(state).toJson());
+    file.close();
+}
+
 QList<Event> TestCalDavSource::week() const
 {
     return m_source->eventsBetween(kMonday, kMonday.addDays(7), QTimeZone::UTC);
@@ -115,6 +168,22 @@ QString TestCalDavSource::calendarId(const QString &name) const
             return calendar.id;
     }
     return {};
+}
+
+qsizetype TestCalDavSource::countRequests(const QByteArray &method, const QByteArray &bodyContains,
+                                          const QByteArray &target) const
+{
+    qsizetype count = 0;
+    for (const FakeHttpServer::Request &request : m_server->server.requests) {
+        if (request.method != method)
+            continue;
+        if (!target.isEmpty() && request.target != target)
+            continue;
+        if (!bodyContains.isEmpty() && !request.body.contains(bodyContains))
+            continue;
+        ++count;
+    }
+    return count;
 }
 
 void TestCalDavSource::firstSyncBringsCalendarsDown()
@@ -199,6 +268,31 @@ void TestCalDavSource::serversWithoutTokensCompareVersions()
     QCOMPARE(week().size(), 1);
 }
 
+void TestCalDavSource::aServerThatListsEverythingIsNotReadInFullAgain()
+{
+    m_server->fullListings = true;
+    sync();
+    QCOMPARE(week().size(), 1);
+
+    // Nothing changed: nothing is fetched, no copy is touched, nothing reloads.
+    const QString lunch = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(lunch).lastModified();
+    const qsizetype fetches = countRequests("REPORT", "calendar-multiget");
+    QTest::qWait(400); // had anything been written, the watcher would say so by now
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+    sync();
+    QTest::qWait(400);
+    QCOMPARE(countRequests("REPORT", "calendar-multiget"), fetches);
+    QCOMPARE(QFileInfo(lunch).lastModified(), written);
+    QCOMPARE(changed.size(), 0);
+
+    // Changed elsewhere, and only that one is read.
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QCOMPARE(countRequests("REPORT", "calendar-multiget"), fetches + 1);
+    QCOMPARE(week().size(), 2);
+}
+
 void TestCalDavSource::theServersVersionWinsAConflict()
 {
     sync();
@@ -216,6 +310,743 @@ void TestCalDavSource::theServersVersionWinsAConflict()
     QCOMPARE(week().first().summary, u"Lunch with Sam"_s);
     QCOMPARE(week().first().start.time(), QTime(12, 0));
     QVERIFY(m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aChangeThatNeverGetsThroughIsLeftAlone()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT")
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+
+    sync(); // The send gets no answer, so the change is held back.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    sync(); // Held back: nothing is sent again, and the round has nothing to fail.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aStuckChangeDoesNotBlockTheOthers()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && request.target.contains("lunch.ics"))
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return up(request);
+    };
+    // Two changes waiting: one whose send never answers, one that must still go.
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    EventDraft draft;
+    draft.calendarId = calendarId(u"Work"_s);
+    draft.id = u"dentist"_s;
+    draft.summary = u"Dentist"_s;
+    draft.start = kMonday.addDays(3).addSecs(15 * 3600);
+    draft.end = draft.start.addSecs(3600);
+    QVERIFY(outcome([&](auto done) { m_source->createEvent(draft, done); }).isEmpty());
+    // Both changes wait in the one calendar: one folder, two changes.
+    QCOMPARE(m_source->waitingChanges().size(), 1);
+    QVERIFY(m_source->waitingChanges().first().contains(u"2 changes"_s));
+
+    sync();
+
+    // The unanswered one waits; the other is on the server and out of the queue.
+    QVERIFY(!m_source->lastError().isEmpty());
+    QCOMPARE(m_source->waitingChanges().size(), 1);
+    QVERIFY(m_source->waitingChanges().first().startsWith(u"1 changes"_s));
+    const auto &items = m_server->calendars[FakeCalDavServer::calendarPath("work")].items;
+    QVERIFY(items.contains("/dav/calendars/me/work/dentist.ics"));
+    QVERIFY(
+        !items.value("/dav/calendars/me/work/lunch.ics").data.contains("DTSTART:20261006T130000Z"));
+}
+
+void TestCalDavSource::aHeldChangeIsTriedAgainWhenItsAttemptExpires()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT")
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+
+    sync(); // Held back after the unanswered send.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+
+    // The attempt is old enough to be assumed dead, so it goes out again.
+    expireLunch();
+
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 2);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aChangeWithTheNetworkDownIsNotHeld()
+{
+    sync();
+    m_server->server.down();
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+
+    // The write never left this machine, so nothing waits out an attempt.
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    m_server->server.up();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aServerThatClosesTheConnectionHoldsTheChange()
+{
+    sync();
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT")
+            return FakeHttpServer::Reply{-1, "", {}, "text/plain"};
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+
+    sync(); // The request went out and the connection dropped: held back.
+    // Qt re-sends a request once when the connection dies without an answer,
+    // so the wire can see more copies than the one Callie sent.
+    QVERIFY(countRequests("PUT") > puts);
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    const qsizetype sent = countRequests("PUT");
+    sync(); // Held back: nothing is sent again, and the round has nothing to fail.
+    QCOMPARE(countRequests("PUT"), sent);
+    QVERIFY(m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    // Past the attempt's expiry the change goes out again, as sent.
+    expireLunch();
+    m_server->server.replier = up;
+    sync();
+    QCOMPARE(countRequests("PUT"), sent + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aNewerChangeSurvivesADelayedAnswer()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+
+    // A newer edit keeps the old attempt's hold while the server is unchanged.
+    const Event moved = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(moved, moved.start.addSecs(3600), moved.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->lastError().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(14, 0));
+
+    // The first PUT lands without its answer. Its etag alone resolves nothing.
+    up(delayed);
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    sync();
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(14, 0));
+
+    // A final version is also consumed without releasing the attempt early.
+    m_server->putElsewhere("work", "lunch.ics", calendarText("lunch", "Server final", 15));
+    const QByteArray finalEtag = m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                                     .items.value("/dav/calendars/me/work/lunch.ics")
+                                     .etag;
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    // Expiry forces a full read, even after both versions consumed the token.
+    expireLunch();
+    sync();
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(countRequests("PUT"), puts + 2);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(14, 0));
+    const auto &requests = m_server->server.requests;
+    const auto sent = std::find_if(requests.crbegin(), requests.crend(),
+                                   [](const auto &request) { return request.method == "PUT"; });
+    QVERIFY(sent != requests.crend());
+    QCOMPARE(sent->headers.value("if-match"), finalEtag);
+    const auto listing =
+        std::find_if(requests.crbegin(), requests.crend(), [](const auto &request) {
+            return request.method == "REPORT" && request.body.contains("sync-collection") &&
+                   request.target == FakeCalDavServer::calendarPath("work");
+        });
+    QVERIFY(listing != requests.crend());
+    QVERIFY(listing->body.contains("<d:sync-token></d:sync-token>"));
+}
+
+void TestCalDavSource::aChangeDuringAnUnansweredSendSurvivesItsAnswer()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [this, up, &delayed,
+                                &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            const Event lunch = week().first();
+            m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600), false,
+                                [](const Outcome &) {});
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QCOMPARE(week().first().start.time(), QTime(14, 0));
+
+    // The unanswered request carried the old sequence, not the edit made here.
+    up(delayed);
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    expireLunch();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 2);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(14, 0));
+    QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                .items.value("/dav/calendars/me/work/lunch.ics")
+                .data.contains("DTSTART:20261006T140000Z"));
+}
+
+void TestCalDavSource::anIntermediateVersionDoesNotResolveAnAttempt()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed);
+
+    // The intermediate etag is visible, but it is not completion.
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    // A later final version does not overwrite the waiting copy either.
+    m_server->putElsewhere("work", "lunch.ics", calendarText("lunch", "Final", 15));
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+
+    // Once expired, a full read adopts the final version without another PUT.
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().summary, u"Final"_s);
+    QCOMPARE(week().first().start.time(), QTime(15, 0));
+    // The version that landed is not the one sent here, so the user hears
+    // that the event changed elsewhere.
+    QCOMPARE(errors.size(), 1);
+}
+
+void TestCalDavSource::aWriteThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The version on the server is the one Callie sent: no conflict was made
+    // anywhere, and the copy kept here is left as it is.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aDeleteThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "DELETE" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) { m_source->deleteEvent(lunch, false, done); }).isEmpty());
+    const qsizetype deletes = countRequests("DELETE");
+    sync();
+    up(delayed); // The delete lands late, as it was sent.
+
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+    expireLunch();
+    sync();
+
+    // The server only agreed with the delete: nothing changed elsewhere, and
+    // nothing here was rewritten or announced.
+    QCOMPARE(countRequests("DELETE"), deletes + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QVERIFY(week().isEmpty());
+    QCOMPARE(changed.size(), 0);
+}
+
+void TestCalDavSource::aCreatedEventThatLandedLateIsNotAConflict()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    EventDraft draft;
+    draft.calendarId = calendarId(u"Work"_s);
+    draft.id = u"dentist"_s;
+    draft.summary = u"Dentist"_s;
+    draft.start = kMonday.addDays(3).addSecs(15 * 3600);
+    draft.end = draft.start.addSecs(3600);
+    QVERIFY(outcome([&](auto done) { m_source->createEvent(draft, done); }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync(); // The send gets no answer, so the change is held back.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    up(delayed); // The creation lands late, as it was sent.
+
+    const QString copy = m_dir->filePath(u"me@example.com/work/dentist.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expirePending(u"dentist.ics"_s);
+    sync();
+
+    // The event is on the server as it was made: no conflict was made
+    // anywhere, nothing is sent again, and the copy kept here is left as it is.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                .items.value("/dav/calendars/me/work/dentist.ics")
+                .data.contains("SUMMARY:Dentist"));
+    QCOMPARE(week().size(), 2);
+    QVERIFY(std::ranges::any_of(week(),
+                                [](const Event &each) { return each.summary == u"Dentist"_s; }));
+}
+
+void TestCalDavSource::aRecreatedEventSurvivesADelayedDelete()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "DELETE" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) { m_source->deleteEvent(lunch, false, done); }).isEmpty());
+    const qsizetype deletes = countRequests("DELETE");
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    QCOMPARE(countRequests("DELETE"), deletes + 1);
+
+    EventDraft draft;
+    draft.calendarId = calendarId(u"Work"_s);
+    draft.id = u"lunch"_s;
+    draft.summary = u"Lunch again"_s;
+    draft.start = kMonday.addDays(1).addSecs(12 * 3600);
+    draft.end = draft.start.addSecs(3600);
+    QVERIFY(outcome([&](auto done) { m_source->createEvent(draft, done); }).isEmpty());
+    sync();
+    QCOMPARE(countRequests("DELETE"), deletes + 1);
+    QCOMPARE(countRequests("PUT"), puts);
+    QCOMPARE(week().first().summary, u"Lunch again"_s);
+
+    // The old DELETE does not remove the newer recreation before expiry.
+    up(delayed);
+    sync();
+    QCOMPARE(countRequests("PUT"), puts);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().summary, u"Lunch again"_s);
+    expireLunch();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().summary, u"Lunch again"_s);
+    const auto &requests = m_server->server.requests;
+    const auto sent = std::find_if(requests.crbegin(), requests.crend(),
+                                   [](const auto &request) { return request.method == "PUT"; });
+    QVERIFY(sent != requests.crend());
+    QCOMPARE(sent->headers.value("if-none-match"), QByteArray("*"));
+    QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                .items.value("/dav/calendars/me/work/lunch.ics")
+                .data.contains("SUMMARY:Lunch again"));
+}
+
+void TestCalDavSource::aFailedReconciliationKeepsTheAttemptHeld()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    bool unanswered = true;
+    m_server->server.replier = [up, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false))
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    expireLunch();
+
+    // The expired attempt gets no release when its full read fails.
+    const auto unansweredReplier = m_server->server.replier;
+    m_server->server.replier = [unansweredReplier](const FakeHttpServer::Request &request) {
+        const bool report = request.method == "REPORT" && request.body.contains("sync-collection");
+        if ((report || request.method == "PROPFIND") &&
+            request.target == FakeCalDavServer::calendarPath("work"))
+            return FakeHttpServer::Reply{503, "busy", {}, "text/plain"};
+        return unansweredReplier(request);
+    };
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QVERIFY(!m_source->lastError().isEmpty());
+
+    // The next successful full read releases it, and the change goes once.
+    m_server->server.replier = unansweredReplier;
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 2);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aCopyThatDoesNotComeDownKeepsTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    // The copy cannot be fetched while the attempt is reconciled.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget"))
+            return FakeHttpServer::Reply{503, "busy", {}, "text/plain"};
+        return landed(request);
+    };
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The change goes back to waiting: nothing is sent again, nothing is
+    // written over it, and no conflict is claimed over a copy never seen.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(!m_source->lastError().isEmpty());
+
+    // When the copy comes down at last and is Callie's own, all settles quietly.
+    m_server->server.replier = landed;
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aCopyLeftOutOfTheAnswerKeepsTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+
+    // The multiget answer leaves the event out, as a server can when the
+    // event is in its listing but not in its answer.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        FakeHttpServer::Reply reply = landed(request);
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget")) {
+            const QList<QString> parts =
+                QString::fromUtf8(reply.body).split(u"<d:response>"_s, Qt::KeepEmptyParts);
+            QString out = parts.first();
+            for (qsizetype i = 1; i < parts.size(); ++i) {
+                if (!parts.at(i).contains(u"lunch.ics"_s))
+                    out += u"<d:response>"_s + parts.at(i);
+            }
+            reply.body = out.toUtf8();
+        }
+        return reply;
+    };
+    const QString copy = m_dir->filePath(u"me@example.com/work/lunch.ics"_s);
+    const QDateTime written = QFileInfo(copy).lastModified();
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    expireLunch();
+    sync();
+
+    // The change waits for its copy: the round must not send it over a
+    // version it never read, nor claim a conflict over one.
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(QFileInfo(copy).lastModified(), written);
+    QVERIFY(m_source->lastError().isEmpty());
+
+    // The next read brings the copy down, and Callie's own lands in silence.
+    m_server->server.replier = landed;
+    expireLunch();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aFetchNeverFinishedLeavesTheChangeWaiting()
+{
+    sync();
+    m_source->setTransferTimeout(150);
+    const auto up = m_server->server.replier;
+    FakeHttpServer::Request delayed;
+    bool unanswered = true;
+    m_server->server.replier = [up, &delayed, &unanswered](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT" && std::exchange(unanswered, false)) {
+            delayed = request;
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        }
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+    up(delayed); // The write lands late, as it was sent.
+    m_server->putElsewhere("work", "lunch.ics", calendarText("lunch", "Final", 15));
+
+    // The app quits while the copy that would settle the held change is still
+    // on its way: the multiget is left unanswered.
+    const auto landed = m_server->server.replier;
+    m_server->server.replier = [landed](const FakeHttpServer::Request &request) {
+        if (request.method == "REPORT" && request.body.contains("calendar-multiget"))
+            return FakeHttpServer::Reply{0, "", {}, "text/plain"};
+        return landed(request);
+    };
+    m_source->setTransferTimeout(5000);
+    expireLunch();
+    const qsizetype fetches = countRequests("REPORT", "calendar-multiget");
+    m_source->refresh();
+    QTRY_VERIFY(countRequests("REPORT", "calendar-multiget") == fetches + 1);
+
+    // Until the copy comes down, the change is still waiting on disk.
+    QFile file(m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QVERIFY(state[u"pending"_s].toObject().contains(u"lunch.ics"_s));
+
+    // Restarted, the held change is settled from the copy that does come down.
+    m_source.reset();
+    m_server->server.replier = landed;
+    m_network = std::make_unique<QNetworkAccessManager>();
+    m_source = std::make_unique<CalDavSource>(m_dir->path(), m_network.get(), m_tokens.get());
+    m_source->setAccounts({{u"me@example.com"_s, m_server->url(), u"me"_s}});
+    m_source->setTransferTimeout(150);
+    QSignalSpy errors(m_source.get(), &CalendarSource::errorOccurred);
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(errors.size(), 1);
+    QCOMPARE(week().first().summary, u"Final"_s);
+    QCOMPARE(week().first().start.time(), QTime(15, 0));
+}
+
+void TestCalDavSource::aPendingFullListingIsNotFetched()
+{
+    m_server->fullListings = true;
+    sync();
+    const qsizetype fetches = countRequests("REPORT", "calendar-multiget");
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+
+    sync();
+
+    // The listing's unchanged pending item is neither downloaded nor announced.
+    QCOMPARE(countRequests("REPORT", "calendar-multiget"), fetches);
+    QCOMPARE(changed.size(), 0);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
+                .items.value("/dav/calendars/me/work/lunch.ics")
+                .data.contains("T130000Z"));
 }
 
 void TestCalDavSource::changesWaitWhileTheServerIsDown()
@@ -246,6 +1077,23 @@ void TestCalDavSource::changesWaitWhileTheServerIsDown()
                 .data.contains("T130000Z"));
 }
 
+void TestCalDavSource::oneCalendarFailingKeepsTheOthers()
+{
+    sync();
+    // The shared calendar cannot be reached at all; Work reads as ever.
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.target == FakeCalDavServer::calendarPath("shared"))
+            return FakeHttpServer::Reply{503, "busy", {}, "text/plain"};
+        return up(request);
+    };
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QVERIFY2(!m_source->lastError().isEmpty(), qPrintable(m_source->lastError()));
+    QCOMPARE(week().size(), 2);
+    QCOMPARE(countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work")), 2);
+}
+
 void TestCalDavSource::wrongPasswordsSaySo()
 {
     m_tokens->secrets.insert(u"me@example.com"_s, u"guess"_s);
@@ -267,6 +1115,57 @@ void TestCalDavSource::aForgottenTokenStartsOver()
     sync();
     QVERIFY2(m_source->lastError().isEmpty(), qPrintable(m_source->lastError()));
     QVERIFY(week().isEmpty());
+}
+
+void TestCalDavSource::anUnchangedCalendarIsLeftAlone()
+{
+    sync();
+    const auto workReads = [this] {
+        return countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work"));
+    };
+    QCOMPARE(workReads(), 1);
+
+    // The listing's tag is the one it was read under, so it is left alone.
+    QTest::qWait(400);
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+    sync();
+    QTest::qWait(400);
+    QCOMPARE(workReads(), 1);
+    QCOMPARE(changed.size(), 0);
+
+    // A change elsewhere moves the tag, and it is read again.
+    m_server->putElsewhere("work", "dentist.ics", calendarText("dentist", "Dentist", 15));
+    sync();
+    QCOMPARE(workReads(), 2);
+    QCOMPARE(week().size(), 2);
+}
+
+void TestCalDavSource::anUnchangedCalendarIsReadEverySoOften()
+{
+    sync();
+    const auto workReads = [this] {
+        return countRequests("REPORT", "sync-collection", FakeCalDavServer::calendarPath("work"));
+    };
+    QCOMPARE(workReads(), 1);
+
+    // The last read, a week ago: the tag still matches, but it is due.
+    const QString statePath = m_dir->filePath(u"me@example.com/work/.callie-dav.json"_s);
+    QFile stateFile(statePath);
+    QVERIFY(stateFile.open(QIODevice::ReadOnly));
+    QJsonObject state = QJsonDocument::fromJson(stateFile.readAll()).object();
+    stateFile.close();
+    state.insert(u"pulledAt"_s,
+                 QDateTime::currentDateTimeUtc().addSecs(-7 * 24 * 3600).toString(Qt::ISODate));
+    QVERIFY(stateFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    stateFile.write(QJsonDocument(state).toJson());
+    stateFile.close();
+
+    sync();
+    QCOMPARE(workReads(), 2);
+
+    // The fresh timestamp holds the next rounds to their skip.
+    sync();
+    QCOMPARE(workReads(), 2);
 }
 
 void TestCalDavSource::busyOrSignedOutServersKeepTheChange()
@@ -324,6 +1223,29 @@ void TestCalDavSource::aChangeMadeWhileOneGoesUpGoesToo()
     QVERIFY(m_server->calendars[FakeCalDavServer::calendarPath("work")]
                 .items.value("/dav/calendars/me/work/lunch.ics")
                 .data.contains("T140000Z"));
+}
+
+void TestCalDavSource::aRefreshWhileOneRunsWaitsForTheNextTimer()
+{
+    sync();
+    const auto up = m_server->server.replier;
+    qsizetype listings = 0;
+    bool asked = false;
+    m_server->server.replier = [&](const FakeHttpServer::Request &request) {
+        if (request.method == "PROPFIND" && request.target == m_server->homeHref) {
+            ++listings;
+            // As the five-minute timer does: asked again while one runs.
+            if (!std::exchange(asked, true))
+                m_source->refresh();
+        }
+        return up(request);
+    };
+    QSignalSpy synced(m_source.get(), &CalDavSource::synced);
+    m_source->refresh();
+    QVERIFY(synced.wait(5000));
+    // A round queued behind this one would list the calendars once more.
+    QTest::qWait(400);
+    QCOMPARE(listings, 1);
 }
 
 void TestCalDavSource::removingAnAccountStopsItsSync()

@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QRegularExpression>
@@ -35,6 +36,7 @@ private Q_SLOTS:
     void forgettingDuringASyncLeavesNothingBehind();
     void occurrencesAreFoundInTheirSeriesZone();
     void eventsKeptBeforeRemindersAreReadAgain();
+    void aQuietRoundChangesNothing();
 
 private:
     void sync();
@@ -509,6 +511,38 @@ void TestMicrosoftSource::theAccountIsKnownApartFromGoogle()
     // Read once a run.
     sync();
     QCOMPARE(photo.size(), 1);
+}
+
+void TestMicrosoftSource::aQuietRoundChangesNothing()
+{
+    sync();
+    QVERIFY(!week().isEmpty());
+
+    // Nothing changed on Outlook: no copy in the watched folder is touched.
+    const QDir work(m_dir->filePath(u"me@contoso.com/work"_s));
+    QHash<QString, QDateTime> before;
+    QDirIterator files(work.path(), QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot,
+                       QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        const QString path = files.next();
+        before.insert(path, QFileInfo(path).lastModified());
+    }
+    QVERIFY(!before.isEmpty());
+    QTest::qWait(400);
+    QSignalSpy changed(m_source.get(), &CalendarSource::changed);
+
+    sync();
+
+    QTest::qWait(400);
+    QCOMPARE(changed.size(), 0);
+    for (auto it = before.cbegin(); it != before.cend(); ++it)
+        QCOMPARE(QFileInfo(it.key()).lastModified(), it.value());
+    qsizetype listings = 0;
+    for (const FakeGraphServer::Call &call : std::as_const(m_graph->calls)) {
+        if (call.method == "GET" && call.path == u"me/calendars/cal1/events")
+            ++listings;
+    }
+    QCOMPARE(listings, 2);
 }
 
 QTEST_GUILESS_MAIN(TestMicrosoftSource)
