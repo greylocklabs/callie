@@ -1075,9 +1075,13 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     QStringList rebased;
     // Reconciled by taking the server's version, with the change kept aside to
     // go back to waiting: whether that version is Callie's own late write is
-    // settled only once its copy comes down.
+    // settled only once its copy comes down. Nothing reconciled is written to
+    // state before then, so a fetch that never finishes leaves the change
+    // waiting as it was.
     QHash<QString, Waiting> unproven;
     QHash<QString, Remote> previous;
+    QHash<QString, Remote> observed;
+    QSet<QString> dropped;
     for (const DavItem &item : changed) {
         // A change made here has no version to be looked up by until it has
         // reached the server once: an event made here that never got an answer
@@ -1098,8 +1102,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
         }
         previous.insert(fileName, state.files.value(fileName));
         unproven.insert(fileName, *waiting);
-        state.pending.erase(waiting);
-        state.files.insert(fileName, {item.href, item.etag});
+        observed.insert(fileName, {item.href, item.etag});
         movedOn << fileName;
     }
     for (const QUrl &href : removed) {
@@ -1117,8 +1120,8 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
         }
         const bool deleted = waiting->removed;
         previous.insert(fileName, state.files.value(fileName));
-        state.files.remove(fileName);
-        state.pending.erase(waiting);
+        unproven.insert(fileName, *waiting);
+        dropped.insert(fileName);
         movedOn << fileName;
         // A delete that got no answer but landed late is the server agreeing
         // with what was asked; only an edit that found the event gone is a
@@ -1137,8 +1140,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
         qCInfo(lcSync) << "the server moved after an unanswered send of" << fileName
                        << "while a newer change waited; keeping the newer change";
     // A newer edit during the fetch needs the observed version as its base.
-    // Failed writes restore the old base below so a later pull tries again.
-    if (!movedOn.isEmpty() || !rebased.isEmpty())
+    if (!rebased.isEmpty())
         writeState(folder.path, state);
     // Changes not sent yet stay as they are until they go, and what is kept
     // here at the same version, still on disk, needs nothing: a server that
@@ -1146,7 +1148,7 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     QList<QUrl> wanted;
     for (const DavItem &item : changed) {
         const QString fileName = fileOf.value(item.href.toString(), fileNameOf(item.href));
-        if (state.pending.contains(fileName))
+        if (state.pending.contains(fileName) && !movedOn.contains(fileName))
             continue;
         const Remote kept = state.files.value(fileName);
         if (!movedOn.contains(fileName) && !item.etag.isEmpty() && kept.etag == item.etag &&
@@ -1178,16 +1180,34 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
     };
     const QPointer<CalDavSource> self(this);
     client->fetch(state.url, wanted,
-                  [self, folder, removed, token, done, fileOf, unproven,
-                   restoreUnwritten](const QList<DavItem> &items, const DavError &error) {
+                  [self, folder, removed, token, done, fileOf, unproven, restoreUnwritten, movedOn,
+                   observed, dropped](const QList<DavItem> &items, const DavError &error) {
                       if (!self)
                           return;
-                      State state = readState(folder.path);
                       if (error) {
-                          restoreUnwritten(state, {}, false);
-                          writeState(folder.path, state);
+                          // The reconciled changes were never written to state:
+                          // they wait as they were, and the next round tries again.
                           done(error.message);
                           return;
+                      }
+                      State state = readState(folder.path);
+                      // The copy is in, so the reconciled changes take the server's
+                      // version now. A newer edit made while it came down stays, to
+                      // go over the version just observed.
+                      for (const QString &fileName : movedOn) {
+                          const auto waiting = state.pending.find(fileName);
+                          if (waiting != state.pending.end()) {
+                              if (waiting->seq != unproven.value(fileName).seq) {
+                                  waiting->sentSeq = 0;
+                                  waiting->inFlight = 0;
+                              } else {
+                                  state.pending.erase(waiting);
+                              }
+                          }
+                          if (dropped.contains(fileName))
+                              state.files.remove(fileName);
+                          else
+                              state.files.insert(fileName, observed.value(fileName));
                       }
                       QString problem;
                       QSet<QString> applied;
@@ -1232,10 +1252,12 @@ void CalDavSource::apply(CalDavClient *client, const Folder &folder, const QList
                           const QString fileName = fileOf.value(href.toString());
                           if (fileName.isEmpty() || state.pending.contains(fileName))
                               continue;
+                          const bool present = QFile::exists(folder.path + u'/' + fileName);
                           if (self->removeFile(folder, fileName, &problem)) {
                               state.files.remove(fileName);
                               applied.insert(fileName);
-                              touched = true;
+                              if (present)
+                                  touched = true;
                           }
                       }
                       restoreUnwritten(state, applied, problem.isEmpty());
