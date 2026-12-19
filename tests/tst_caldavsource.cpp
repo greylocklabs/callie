@@ -30,6 +30,8 @@ private Q_SLOTS:
     void aChangeThatNeverGetsThroughIsLeftAlone();
     void aStuckChangeDoesNotBlockTheOthers();
     void aHeldChangeIsTriedAgainWhenItsAttemptExpires();
+    void aChangeWithTheNetworkDownIsNotHeld();
+    void aServerThatClosesTheConnectionHoldsTheChange();
     void aNewerChangeSurvivesADelayedAnswer();
     void aChangeDuringAnUnansweredSendSurvivesItsAnswer();
     void anIntermediateVersionDoesNotResolveAnAttempt();
@@ -393,6 +395,65 @@ void TestCalDavSource::aHeldChangeIsTriedAgainWhenItsAttemptExpires()
     sync();
     QCOMPARE(countRequests("PUT"), puts + 2);
     QVERIFY(!m_source->waitingChanges().isEmpty());
+}
+
+void TestCalDavSource::aChangeWithTheNetworkDownIsNotHeld()
+{
+    sync();
+    m_server->server.down();
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+    sync();
+
+    // The write never left this machine, so nothing waits out an attempt.
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    m_server->server.up();
+    sync();
+    QCOMPARE(countRequests("PUT"), puts + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
+}
+
+void TestCalDavSource::aServerThatClosesTheConnectionHoldsTheChange()
+{
+    sync();
+    const auto up = m_server->server.replier;
+    m_server->server.replier = [up](const FakeHttpServer::Request &request) {
+        if (request.method == "PUT")
+            return FakeHttpServer::Reply{-1, "", {}, "text/plain"};
+        return up(request);
+    };
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    const qsizetype puts = countRequests("PUT");
+
+    sync(); // The request went out and the connection dropped: held back.
+    QVERIFY(countRequests("PUT") > puts);
+    QVERIFY(!m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    const qsizetype sent = countRequests("PUT");
+    sync(); // Held back: nothing is sent again, and the round has nothing to fail.
+    QCOMPARE(countRequests("PUT"), sent);
+    QVERIFY(m_source->lastError().isEmpty());
+    QVERIFY(!m_source->waitingChanges().isEmpty());
+
+    // Past the attempt's expiry the change goes out again, as sent.
+    expireLunch();
+    m_server->server.replier = up;
+    sync();
+    QCOMPARE(countRequests("PUT"), sent + 1);
+    QVERIFY(m_source->waitingChanges().isEmpty());
+    QCOMPARE(week().first().start.time(), QTime(13, 0));
 }
 
 void TestCalDavSource::aNewerChangeSurvivesADelayedAnswer()

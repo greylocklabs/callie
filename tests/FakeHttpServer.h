@@ -6,6 +6,7 @@
 #include <QList>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 
 #include <functional>
@@ -27,11 +28,19 @@ public:
     FakeHttpServer()
     {
         m_server.listen(QHostAddress::LocalHost, 0);
+        m_port = m_server.serverPort();
         QObject::connect(&m_server, &QTcpServer::newConnection, &m_server, [this] {
             while (QTcpSocket *socket = m_server.nextPendingConnection())
                 serve(socket);
         });
     }
+
+    /// Takes the server off the air: connections are refused, as when the
+    /// network is down and a request cannot have reached anyone.
+    void down() { m_server.close(); }
+
+    /// Back on the same port, so an account's address keeps working.
+    void up() { m_server.listen(QHostAddress::LocalHost, m_port); }
 
     [[nodiscard]] QUrl url(const QString &path) const
     {
@@ -54,7 +63,8 @@ public:
     /// that arrive in no fixed order.
     std::function<Response(const Request &)> handler;
 
-    /// A response with headers of its own, such as ETag.
+    /// A response with headers of its own, such as ETag. A status of 0 leaves
+    /// the request hanging, and a negative one drops the connection unanswered.
     struct Reply
     {
         int status = 200;
@@ -112,6 +122,13 @@ private:
             // the client is left to time out on its own.
             if (reply.status == 0)
                 return;
+            // The connection drops where an answer would be: the request went
+            // out, but no server said what became of it. A moment later, or the
+            // drop races the client's own sending and it tries once more.
+            if (reply.status < 0) {
+                QTimer::singleShot(50, socket, [socket] { socket->disconnectFromHost(); });
+                return;
+            }
             QByteArray head = "HTTP/1.1 " + QByteArray::number(reply.status) +
                               " X\r\nContent-Type: " + reply.contentType + "\r\n";
             for (const auto &[name, value] : std::as_const(reply.headers))
@@ -123,6 +140,7 @@ private:
     }
 
     QTcpServer m_server;
+    quint16 m_port = 0;
     QList<std::pair<int, QByteArray>> m_queue;
     int m_status = 200;
     QByteArray m_body = "{}";
