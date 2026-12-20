@@ -53,6 +53,7 @@ private Q_SLOTS:
     void busyOrSignedOutServersKeepTheChange();
     void aChangeMadeWhileOneGoesUpGoesToo();
     void aRefreshWhileOneRunsWaitsForTheNextTimer();
+    void aSyncTakesTheRoundAChangeAskedFor();
     void removingAnAccountStopsItsSync();
     void aCalendarGoneKeepsChangesNotSent();
     void anotherServerStartsAfresh();
@@ -1246,6 +1247,23 @@ void TestCalDavSource::aRefreshWhileOneRunsWaitsForTheNextTimer()
     // A round queued behind this one would list the calendars once more.
     QTest::qWait(400);
     QCOMPARE(listings, 1);
+}
+
+void TestCalDavSource::aSyncTakesTheRoundAChangeAskedFor()
+{
+    sync();
+    const Event lunch = week().first();
+    QVERIFY(outcome([&](auto done) {
+                m_source->moveEvent(lunch, lunch.start.addSecs(3600), lunch.end.addSecs(3600),
+                                    false, done);
+            }).isEmpty());
+    // A sync made at once sends the change, so the one the change asked for, half a second
+    // later, would only repeat it; a slow round would see it start behind it, too.
+    QSignalSpy synced(m_source.get(), &CalDavSource::synced);
+    m_source->refresh();
+    QVERIFY(synced.wait(5000));
+    QTest::qWait(800);
+    QCOMPARE(synced.size(), 1);
 }
 
 void TestCalDavSource::removingAnAccountStopsItsSync()
