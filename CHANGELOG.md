@@ -14,6 +14,7 @@ as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md)
 
 - A change sent to a slow server waits for its first send to land instead of racing a second copy
   of itself, and a write that lands late is no longer reported as a change made elsewhere.
+- A CalDAV sync started right after a change no longer runs a second one half a second later.
 
 ## 0.7.15 - 2026-12-19
 

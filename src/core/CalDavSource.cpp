@@ -261,6 +261,8 @@ void CalDavSource::stop(const QString &accountId)
 
 void CalDavSource::refresh()
 {
+    // This round sends whatever waits, so the one a recent change asked for would only repeat it.
+    m_soon.stop();
     scan();
     for (const Account &account : std::as_const(m_accounts)) {
         // A round under way has just seen the server, so only changes made
