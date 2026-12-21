@@ -401,6 +401,13 @@ std::optional<std::pair<int, int>> monthWeekdayNamed(const QString &text)
     return std::pair{week, weekday};
 }
 
+/// Whether `day` is in `week` of its month among its weekdays: 1 for the first, -1 for the
+/// last. A fourth that is also the last is both.
+bool inWeek(QDate day, int week)
+{
+    return week < 0 ? weekOfMonth(day) < 0 : (day.day() - 1) / 7 + 1 == week;
+}
+
 /// The month and day `text` names, as "december 21" or "dec 21", in a leap year; invalid if
 /// none.
 QDate yearDayNamed(const QString &text)
@@ -445,7 +452,7 @@ std::optional<Custom> parse(const QString &text, QDate start)
         if (const int day = monthDayNamed(rest))
             return day == start.day() ? std::optional(c) : std::nullopt;
         if (const auto place = monthWeekdayNamed(rest)) {
-            if (place->first != weekOfMonth(start) || place->second != start.dayOfWeek())
+            if (!inWeek(start, place->first) || place->second != start.dayOfWeek())
                 return std::nullopt;
             c.onWeekday = true;
             return c;
@@ -478,7 +485,7 @@ QDate dayFor(const QString &text, QDate start)
             return first([number](QDate day) { return day.day() == number; });
         if (const auto place = monthWeekdayNamed(words->on))
             return first([place](QDate day) {
-                return weekOfMonth(day) == place->first && day.dayOfWeek() == place->second;
+                return inWeek(day, place->first) && day.dayOfWeek() == place->second;
             });
     }
     if (frequency == u"yearly") {
