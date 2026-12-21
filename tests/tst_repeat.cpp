@@ -179,6 +179,9 @@ void TestRepeat::findsTheDayARepeatNames()
     QCOMPARE(Repeat::dayFor(u"monthly on the 5th, 6 times"_s, start), QDate(2027, 1, 5));
     QCOMPARE(Repeat::dayFor(u"every 2 months on the second tuesday"_s, start), QDate(2027, 1, 12));
     QCOMPARE(Repeat::dayFor(u"Monthly on the last Monday"_s, start), QDate(2026, 12, 28));
+    // The fourth Monday, which is also the last.
+    QCOMPARE(Repeat::dayFor(u"monthly on the fourth monday"_s, start), QDate(2026, 12, 28));
+    QVERIFY(Repeat::parse(u"monthly on the fourth monday"_s, QDate(2026, 12, 28)));
     QCOMPARE(Repeat::dayFor(u"yearly on march 3"_s, start), QDate(2027, 3, 3));
     QCOMPARE(Repeat::dayFor(u"Yearly on February 29"_s, start), QDate(2028, 2, 29));
     // Its own day, no day, a week's days or no repeat at all leave it where it is.
