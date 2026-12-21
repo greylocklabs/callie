@@ -306,6 +306,8 @@ private:
     int m_foundSelected = -1;
     int m_calendarSelected = 0;
     QString m_message;
+    /// What the last command said it did beyond what was asked, for the change it made.
+    QString m_note;
     bool m_messageIsError = false;
     /// The last change made here, for undo.
     QString m_lastChange;

@@ -328,7 +328,16 @@ QDate dateNamed(const QString &text)
 
 } // namespace
 
-std::optional<Custom> parse(const QString &text, QDate start)
+namespace {
+
+/// A repeat in words, and what follows its "on", if anything.
+struct Spoken
+{
+    Custom custom;
+    QString on;
+};
+
+std::optional<Spoken> readWords(const QString &text)
 {
     QString rest = text.trimmed().toLower();
     Custom c;
@@ -363,10 +372,59 @@ std::optional<Custom> parse(const QString &text, QDate start)
         return std::nullopt;
     rest = rest.mid(m.capturedEnd()).trimmed();
     if (rest.isEmpty())
-        return c;
+        return Spoken{c, {}};
     if (!rest.startsWith(u"on "_s))
         return std::nullopt;
-    rest = rest.mid(3).trimmed();
+    return Spoken{c, rest.mid(3).trimmed()};
+}
+
+/// The day of the month `text` names, as "day 26" or "the 26th"; 0 if none.
+int monthDayNamed(const QString &text)
+{
+    static const QRegularExpression day(u"^(?:day|the)\\s+(\\d{1,2})(?:st|nd|rd|th)?$"_s);
+    const QRegularExpressionMatch m = day.match(text);
+    const int number = m.hasMatch() ? m.captured(1).toInt() : 0;
+    return number >= 1 && number <= 31 ? number : 0;
+}
+
+/// Which of its weekdays in the month `text` names, as "the second tuesday": the week, -1 for
+/// the last, and the weekday.
+std::optional<std::pair<int, int>> monthWeekdayNamed(const QString &text)
+{
+    static const QRegularExpression which(u"^the\\s+(first|second|third|fourth|last)\\s+(\\S+)$"_s);
+    static const QStringList kOrdinals = {u"first"_s, u"second"_s, u"third"_s, u"fourth"_s};
+    const QRegularExpressionMatch w = which.match(text);
+    const int weekday = w.hasMatch() ? weekdayNamed(w.captured(2)) : 0;
+    if (weekday == 0)
+        return std::nullopt;
+    const int week = w.captured(1) == u"last" ? -1 : int(kOrdinals.indexOf(w.captured(1))) + 1;
+    return std::pair{week, weekday};
+}
+
+/// The month and day `text` names, as "december 21" or "dec 21", in a leap year; invalid if
+/// none.
+QDate yearDayNamed(const QString &text)
+{
+    for (const QLocale &locale : {QLocale::c(), QLocale()}) {
+        for (const QString &format : {u"MMMM d yyyy"_s, u"MMM d yyyy"_s}) {
+            if (const QDate date = locale.toDate(text + u" 2000"_s, format); date.isValid())
+                return date;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+std::optional<Custom> parse(const QString &text, QDate start)
+{
+    const std::optional<Spoken> words = readWords(text);
+    if (!words)
+        return std::nullopt;
+    Custom c = words->custom;
+    const QString &rest = words->on;
+    if (rest.isEmpty())
+        return c;
     if (c.frequency == u"weekly") {
         for (const QString &word : rest.split(
                  QRegularExpression(u"[,\\s]+(?:and\\s+)?|\\s+and\\s+"_s), Qt::SkipEmptyParts)) {
@@ -382,26 +440,54 @@ std::optional<Custom> parse(const QString &text, QDate start)
             c.weekdays.clear();
         return c;
     }
+    // A month's or a year's repeat falls on the start's own day, which dayFor() moves it to.
     if (c.frequency == u"monthly") {
-        // Only on the start's own day of the month, or its place among its weekdays, as the
-        // form can say.
-        static const QRegularExpression day(u"^day\\s+(\\d+)$"_s);
-        if (const QRegularExpressionMatch d = day.match(rest); d.hasMatch())
-            return d.captured(1).toInt() == start.day() ? std::optional(c) : std::nullopt;
-        static const QRegularExpression which(
-            u"^the\\s+(first|second|third|fourth|last)\\s+(\\S+)$"_s);
-        static const QStringList kOrdinals = {u"first"_s, u"second"_s, u"third"_s, u"fourth"_s};
-        if (const QRegularExpressionMatch w = which.match(rest); w.hasMatch()) {
-            const int week = weekOfMonth(start);
-            const bool sameWeek =
-                w.captured(1) == u"last" ? week < 0 : kOrdinals.indexOf(w.captured(1)) + 1 == week;
-            if (!sameWeek || weekdayNamed(w.captured(2)) != start.dayOfWeek())
+        if (const int day = monthDayNamed(rest))
+            return day == start.day() ? std::optional(c) : std::nullopt;
+        if (const auto place = monthWeekdayNamed(rest)) {
+            if (place->first != weekOfMonth(start) || place->second != start.dayOfWeek())
                 return std::nullopt;
             c.onWeekday = true;
             return c;
         }
     }
+    if (c.frequency == u"yearly") {
+        if (const QDate day = yearDayNamed(rest); day.isValid())
+            return day.month() == start.month() && day.day() == start.day() ? std::optional(c)
+                                                                            : std::nullopt;
+    }
     return std::nullopt;
+}
+
+QDate dayFor(const QString &text, QDate start)
+{
+    const std::optional<Spoken> words = readWords(text);
+    if (!words || words->on.isEmpty())
+        return start;
+    const QString &frequency = words->custom.frequency;
+    // Eight years reach the next February 29th.
+    const auto first = [start](const auto &matches) {
+        for (QDate day = start; day <= start.addYears(8); day = day.addDays(1)) {
+            if (matches(day))
+                return day;
+        }
+        return start;
+    };
+    if (frequency == u"monthly") {
+        if (const int number = monthDayNamed(words->on))
+            return first([number](QDate day) { return day.day() == number; });
+        if (const auto place = monthWeekdayNamed(words->on))
+            return first([place](QDate day) {
+                return weekOfMonth(day) == place->first && day.dayOfWeek() == place->second;
+            });
+    }
+    if (frequency == u"yearly") {
+        if (const QDate named = yearDayNamed(words->on); named.isValid())
+            return first([named](QDate day) {
+                return day.month() == named.month() && day.day() == named.day();
+            });
+    }
+    return start;
 }
 
 } // namespace callie::Repeat

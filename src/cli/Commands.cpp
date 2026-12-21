@@ -621,8 +621,20 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
         }
     }
 
+    // Said once the change is made.
+    QString note;
     if (options.repeat) {
-        const QDate day = (edit.start ? *edit.start : event.start).toTimeZone(m_zone).date();
+        QDate day = (edit.start ? *edit.start : event.start).toTimeZone(m_zone).date();
+        // A repeat counts from the start, so one on another day, such as "monthly on the 26th",
+        // moves the event to the next such day, keeping its time and length.
+        if (const QDate on = Repeat::dayFor(*options.repeat, day); on != day) {
+            const qint64 days = day.daysTo(on);
+            edit.start = edit.start.value_or(event.start).toTimeZone(m_zone).addDays(days);
+            edit.end = edit.end.value_or(event.end).toTimeZone(m_zone).addDays(days);
+            note = tr("Moved to %1, where the repeat starts")
+                       .arg(QLocale().toString(on, u"dddd, MMMM d"_s));
+            day = on;
+        }
         // A choice, or a repeat in words as the app's custom form says it.
         const std::optional<Repeat::Custom> custom = Repeat::choices().contains(*options.repeat)
                                                          ? std::nullopt
@@ -653,13 +665,17 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
     if (edit.isEmpty() && calendarId.isEmpty())
         return mistake(tr("nothing to change; callie edit --help lists what can be"));
     // Changed where it is, then moved, as the app does it.
-    const auto transfer = [this, event, calendarId, done](const Outcome &outcome) {
+    const auto finish = [this, note, done](const Outcome &outcome) {
+        if (outcome.isEmpty() && !note.isEmpty())
+            m_out << note << "\n";
+        report(outcome, done);
+    };
+    const auto transfer = [this, event, calendarId, finish](const Outcome &outcome) {
         if (!outcome.isEmpty() || calendarId.isEmpty()) {
-            report(outcome, done);
+            finish(outcome);
             return;
         }
-        m_source.transferEvent(event, calendarId,
-                               [this, done](const Outcome &moved) { report(moved, done); });
+        m_source.transferEvent(event, calendarId, finish);
     };
     const auto send = [this, event, range = *scope, transfer](const EventEdit &edit) {
         if (edit.isEmpty())
