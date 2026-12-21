@@ -151,6 +151,7 @@ private Q_SLOTS:
     void editAllDayEndsOnItsLastDay();
     void repeatIsForTheWholeSeries();
     void aRepeatOnAnotherDayMovesTheEvent();
+    void aRepeatMovesTheEventOnItsOwnClock();
     void mistakesAreReportedNotMade();
     void respondAndDelete();
     void duplicateKeepsTheLength();
@@ -746,6 +747,29 @@ void TestCli::aRepeatOnAnotherDayMovesTheEvent()
     const Event after = named(u"Dentist"_s, QDate(2026, 10, 10));
     QCOMPARE(after.start, before.start.addDays(3));
     QCOMPARE(after.end, before.end.addDays(3));
+}
+
+void TestCli::aRepeatMovesTheEventOnItsOwnClock()
+{
+    // An event on another zone's clock moves on that clock: at four in Berlin, though Berlin's
+    // summer time ends on October 25th.
+    const QString id = u"sample-3-16-0-2026-10-07"_s;
+    EditOptions berlin;
+    berlin.zone = u"Europe/Berlin"_s;
+    berlin.start = u"2026-10-07 16:00"_s;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, berlin, {}, done); }), 0);
+    EditOptions later;
+    later.repeat = u"monthly on the 31st"_s;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, later, {}, done); }), 0);
+    // Found by its id over the month.
+    const QDateTime from(QDate(2026, 10, 1), QTime(0, 0), QTimeZone::UTC);
+    const QList<Event> month = m_source->eventsBetween(from, from.addMonths(1), QTimeZone::UTC);
+    const auto found = std::ranges::find(month, id, &Event::eventId);
+    QVERIFY(found != month.cend());
+    const Event moved = *found;
+    QCOMPARE(moved.start.toTimeZone(QTimeZone("Europe/Berlin")).date(), QDate(2026, 10, 31));
+    QCOMPARE(moved.zone, u"Europe/Berlin"_s);
+    QCOMPARE(moved.start.toTimeZone(QTimeZone("Europe/Berlin")).time(), QTime(16, 0));
 }
 
 void TestCli::mistakesAreReportedNotMade()
