@@ -624,15 +624,15 @@ void Commands::edit(const QString &id, const EditOptions &options, const QString
     // Said once the change is made.
     QString note;
     if (options.repeat) {
-        QDate day = (edit.start ? *edit.start : event.start).toTimeZone(m_zone).date();
+        // The repeat's days are the event's own clock's, the zone it is written in, unless it is
+        // all day: as a new start or zone has it, else as the event's.
+        const QTimeZone own = Times::zoneNamed(event.zone);
+        const QTimeZone clock = edit.allDay.value_or(event.allDay) || !own.isValid() ? m_zone : own;
+        QDate day = edit.start ? edit.start->date() : event.start.toTimeZone(clock).date();
         // A repeat counts from the start, so one on another day, such as "monthly on the 26th",
         // moves the event to the next such day, keeping its time and length.
         if (const QDate on = Repeat::dayFor(*options.repeat, day); on != day) {
             const qint64 days = day.daysTo(on);
-            // On the event's own clock, as the zone it is written in, unless it is all day.
-            const QTimeZone own = Times::zoneNamed(event.zone);
-            const QTimeZone clock =
-                edit.allDay.value_or(event.allDay) || !own.isValid() ? m_zone : own;
             const auto moved = [&](const std::optional<QDateTime> &edited, const QDateTime &was) {
                 return edited ? edited->addDays(days) : was.toTimeZone(clock).addDays(days);
             };

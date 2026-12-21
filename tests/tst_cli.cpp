@@ -770,6 +770,22 @@ void TestCli::aRepeatMovesTheEventOnItsOwnClock()
     QCOMPARE(moved.start.toTimeZone(QTimeZone("Europe/Berlin")).date(), QDate(2026, 10, 31));
     QCOMPARE(moved.zone, u"Europe/Berlin"_s);
     QCOMPARE(moved.start.toTimeZone(QTimeZone("Europe/Berlin")).time(), QTime(16, 0));
+
+    // Its day is that clock's too: half past midnight in Berlin is still the day before here.
+    EditOptions early;
+    early.start = u"2026-10-07 00:30"_s;
+    early.zone = u"Europe/Berlin"_s;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, early, {}, done); }), 0);
+    EditOptions ninth;
+    ninth.repeat = u"monthly on the 9th"_s;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, ninth, u"all"_s, done); }), 0);
+    const QList<Event> after = m_source->eventsBetween(from, from.addMonths(1), QTimeZone::UTC);
+    const auto again = std::ranges::find(after, id, &Event::eventId);
+    QVERIFY(again != after.cend());
+    QCOMPARE(again->start.toTimeZone(QTimeZone("Europe/Berlin")),
+             QDateTime(QDate(2026, 10, 9), QTime(0, 30), QTimeZone("Europe/Berlin")));
+    QVERIFY2(again->recurrence.join(u' ').contains(u"BYMONTHDAY=9"_s),
+             qPrintable(again->recurrence.join(u' ')));
 }
 
 void TestCli::mistakesAreReportedNotMade()
