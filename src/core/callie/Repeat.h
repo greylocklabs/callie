@@ -68,6 +68,9 @@ struct Custom
 /// "every 2 weeks on mon wed until 2027-03-01" or "monthly on the second tuesday, 6 times".
 /// Empty when a word cannot be read.
 [[nodiscard]] std::optional<Custom> parse(const QString &text, QDate start);
+/// The first day from `start` on which a repeat typed in words falls, such as the next 26th for
+/// "monthly on the 26th"; `start` when it names no day of its own.
+[[nodiscard]] QDate dayFor(const QString &text, QDate start);
 
 } // namespace Repeat
 

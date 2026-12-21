@@ -5,6 +5,7 @@
 #include "callie/ContactBook.h"
 #include "callie/QueuedSource.h"
 #include "callie/QuickAdd.h"
+#include "callie/Repeat.h"
 #include "callie/SampleSource.h"
 #include "callie/Settings.h"
 
@@ -170,6 +171,7 @@ private Q_SLOTS:
     void setsRemindersAndATimeZoneInTheForm();
     void changesARepeatFromAnOccurrence();
     void setsACustomRepeatInWords();
+    void aRepeatOnAnotherDayMovesTheEvent();
     void asksWhichOccurrencesAChangeIsFor();
     void callFieldIsTheEventsOwnCall();
     void selectingARowNeverMovesItsTitle();
@@ -889,6 +891,39 @@ void TestTui::setsACustomRepeatInWords()
     m_state->press(u"a"_s);
     QVERIFY(m_state->messageIsError());
     QCOMPARE(m_state->fieldValue(*m_state->editing(), TuiState::Field::Repeats), words);
+}
+
+void TestTui::aRepeatOnAnotherDayMovesTheEvent()
+{
+    const auto restore = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    QVERIFY(select(u"Dentist"_s));
+    m_state->press(u"e"_s);
+    const Event before = *m_state->editing();
+    const QTimeZone zone = m_settings->times()->zone();
+    const QDateTime start = before.start.toTimeZone(zone);
+    const QDate to = start.date().addDays(3);
+    while (m_state->field() != TuiState::Field::Repeats)
+        m_state->press(u"j"_s);
+    m_state->press(u"Enter"_s);
+    retype(u"Monthly on the %1th"_s.arg(to.day()));
+    m_state->press(u"Enter"_s);
+    m_state->press(u"a"_s);
+    // A repeat counts from the start, so the event moves to the day asked for, and says so.
+    QVERIFY2(!m_state->messageIsError(), qPrintable(m_state->message()));
+    QVERIFY2(m_state->message().contains(QLocale().toString(to, u"dddd, MMMM d"_s)),
+             qPrintable(m_state->message()));
+    // The sample calendar names its events by their day, so the moved one is found anew.
+    const QList<Event> there = m_queue->eventsBetween(
+        QDateTime(to, QTime(0, 0), zone), QDateTime(to.addDays(1), QTime(0, 0), zone), zone);
+    const auto found = std::ranges::find(there, before.summary, &Event::summary);
+    QVERIFY(found != there.cend());
+    const Event after = *found;
+    QCOMPARE(after.start.toTimeZone(zone), QDateTime(to, start.time(), zone));
+    QCOMPARE(after.start.secsTo(after.end), before.start.secsTo(before.end));
+    QVERIFY(std::ranges::any_of(
+        after.recurrence, [](const QString &line) { return line.contains(u"FREQ=MONTHLY"_s); }));
+    QCOMPARE(Repeat::choiceOf(after.recurrence, to), u"monthly"_s);
 }
 
 void TestTui::setsRemindersAndATimeZoneInTheForm()

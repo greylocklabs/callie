@@ -99,7 +99,9 @@ TuiState::TuiState(CalendarSource &source, Settings &settings, Now now, QObject 
     connect(m_source, &CalendarSource::changeMade, this,
             [this](const QString &id, const QString &what) {
                 m_lastChange = id;
-                say(tr("%1. u takes it back.").arg(what));
+                const QString note = std::exchange(m_note, {});
+                say(note.isEmpty() ? tr("%1. u takes it back.").arg(what)
+                                   : tr("%1. %2. u takes it back.").arg(what, note));
             });
     reload();
     selectFirstOf(m_day);
@@ -1355,6 +1357,7 @@ void TuiState::jumpTo(const Event &event)
 void TuiState::act(const std::function<void(Commands &, const std::function<void(int)> &)> &run)
 {
     // The commands write their mistakes as the CLI would; the TUI shows them.
+    m_note.clear();
     auto out = std::make_shared<QString>();
     auto err = std::make_shared<QString>();
     auto outStream = std::make_shared<QTextStream>(out.get());
@@ -1363,10 +1366,16 @@ void TuiState::act(const std::function<void(Commands &, const std::function<void
                                                m_now(), m_settings.times()->zone());
     run(*commands, [this, commands, out, err, outStream, errStream](int code) {
         errStream->flush();
+        outStream->flush();
         if (code != 0) {
             QString why = err->trimmed();
             why.remove(u"callie: "_s);
             say(why.isEmpty() ? tr("That did not work.") : why, true);
+        } else if (!out->trimmed().isEmpty()) {
+            // What a change did beyond what was asked, such as moving an event to its repeat,
+            // said with the change once it is made.
+            m_note = out->trimmed();
+            say(m_note, false);
         }
     });
     Q_EMIT changed();

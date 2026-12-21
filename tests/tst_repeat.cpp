@@ -19,6 +19,7 @@ private Q_SLOTS:
     void rulesAreReadBack();
     void choicesInWords();
     void parsesTypedRepeats();
+    void findsTheDayARepeatNames();
 };
 
 void TestRepeat::customMovesWithItsStart()
@@ -165,6 +166,31 @@ void TestRepeat::customInWords()
     monthly.until = QDate(2027, 3, 3);
     QCOMPARE(Repeat::describe(monthly, start),
              u"Monthly on the first Wednesday, until Mar 3, 2027"_s);
+}
+
+void TestRepeat::findsTheDayARepeatNames()
+{
+    const auto restore = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    // A Monday.
+    const QDate start(2026, 12, 21);
+    QCOMPARE(Repeat::dayFor(u"Monthly on day 26"_s, start), QDate(2026, 12, 26));
+    QCOMPARE(Repeat::dayFor(u"monthly on the 26th"_s, start), QDate(2026, 12, 26));
+    QCOMPARE(Repeat::dayFor(u"monthly on the 5th, 6 times"_s, start), QDate(2027, 1, 5));
+    QCOMPARE(Repeat::dayFor(u"every 2 months on the second tuesday"_s, start), QDate(2027, 1, 12));
+    QCOMPARE(Repeat::dayFor(u"Monthly on the last Monday"_s, start), QDate(2026, 12, 28));
+    QCOMPARE(Repeat::dayFor(u"yearly on march 3"_s, start), QDate(2027, 3, 3));
+    QCOMPARE(Repeat::dayFor(u"Yearly on February 29"_s, start), QDate(2028, 2, 29));
+    // Its own day, no day, a week's days or no repeat at all leave it where it is.
+    for (const QString &text : {u"monthly on day 21"_s, u"monthly"_s, u"weekly on tue thu"_s,
+                                u"daily"_s, u"fortnightly"_s, u"monthly on day 40"_s})
+        QCOMPARE(Repeat::dayFor(text, start), start);
+
+    // Moved there, each reads as a repeat on its start's own day.
+    QCOMPARE(Repeat::parse(u"monthly on the 26th"_s, QDate(2026, 12, 26)),
+             Repeat::parse(u"monthly"_s, QDate(2026, 12, 26)));
+    QVERIFY(Repeat::parse(u"Yearly on December 21"_s, start));
+    QVERIFY(!Repeat::parse(u"Yearly on December 22"_s, start));
 }
 
 void TestRepeat::parsesTypedRepeats()

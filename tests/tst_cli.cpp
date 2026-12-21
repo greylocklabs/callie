@@ -17,6 +17,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -149,6 +150,7 @@ private Q_SLOTS:
     void editVideoTakesACallsLink();
     void editAllDayEndsOnItsLastDay();
     void repeatIsForTheWholeSeries();
+    void aRepeatOnAnotherDayMovesTheEvent();
     void mistakesAreReportedNotMade();
     void respondAndDelete();
     void duplicateKeepsTheLength();
@@ -728,6 +730,22 @@ void TestCli::repeatIsForTheWholeSeries()
     rename.title = u"Daily"_s;
     QCOMPARE(run([&](auto done) { m_commands->edit(id, rename, u"all"_s, done); }), 0);
     QCOMPARE(named(u"Daily"_s, QDate(2026, 10, 14)).summary, u"Daily"_s);
+}
+
+void TestCli::aRepeatOnAnotherDayMovesTheEvent()
+{
+    const auto restore = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    // The Dentist at four on Wednesday, October 7th, made to repeat on the 10th.
+    const QString id = u"sample-3-16-0-2026-10-07"_s;
+    const Event before = named(u"Dentist"_s, QDate(2026, 10, 7));
+    EditOptions options;
+    options.repeat = u"monthly on the 10th"_s;
+    QCOMPARE(run([&](auto done) { m_commands->edit(id, options, {}, done); }), 0);
+    QVERIFY2(m_out.contains(u"Moved to Saturday, October 10"_s), qPrintable(m_out));
+    const Event after = named(u"Dentist"_s, QDate(2026, 10, 10));
+    QCOMPARE(after.start, before.start.addDays(3));
+    QCOMPARE(after.end, before.end.addDays(3));
 }
 
 void TestCli::mistakesAreReportedNotMade()
