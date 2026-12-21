@@ -42,6 +42,15 @@
   </categories>
 
   <releases>
+    <release version="0.7.16" date="2026-12-20">
+      <description>
+        <ul>
+          <li>A sync round in which nothing changed on the server no longer downloads every event again, rewrites the local copies or reloads the models.</li>
+          <li>A change sent to a slow server waits for its first send to land instead of racing a second copy of itself, and a write that lands late is no longer reported as a change made elsewhere.</li>
+          <li>A CalDAV sync started right after a change no longer runs a second one half a second later.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.15" date="2026-12-19">
       <description>
         <ul>
