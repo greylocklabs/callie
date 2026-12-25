@@ -14,6 +14,7 @@ qt_add_qml_module(callie-gallery
     QML_FILES
         Gallery.qml
 )
+greylock_qml_bytecode_only(callie-gallery)
 
 target_link_libraries(callie-gallery PRIVATE
     Qt6::Quick
