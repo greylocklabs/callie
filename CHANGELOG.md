@@ -3,6 +3,14 @@
 What changed in each version of Callie, for the people using it. Notes collect under Unreleased
 as changes land, and `make release` dates them; see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Fixed
+
+- The packages no longer depend on the one Qt version they were built with, so a distribution's Qt
+  update, such as Fedora 45's move to Qt 6.12, no longer holds them back or leaves them unable to
+  run.
+
 ## 0.7.17 - 2026-12-22
 
 ### Fixed

@@ -94,6 +94,7 @@ qt_add_qml_module(callieui
         SettingsDialog.qml
         AccountsSection.qml
 )
+greylock_qml_bytecode_only(callieui)
 
 qt_add_resources(callieui "callie_logo"
     PREFIX "/callie"

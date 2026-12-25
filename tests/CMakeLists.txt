@@ -1,5 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+greylock_no_private_qt_api(callie-gui)
+
 # TZ is pinned so that wall-clock assertions do not depend on the host zone or
 # on whether a DST transition falls inside the test window.
 function(callie_add_test name)
