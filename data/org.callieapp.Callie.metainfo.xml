@@ -42,6 +42,13 @@
   </categories>
 
   <releases>
+    <release version="0.7.18" date="2026-12-26">
+      <description>
+        <ul>
+          <li>The packages no longer depend on the one Qt version they were built with, so a distribution's Qt update, such as Fedora 45's move to Qt 6.12, no longer holds them back or leaves them unable to run.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.17" date="2026-12-22">
       <description>
         <ul>
