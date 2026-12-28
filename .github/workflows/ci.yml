@@ -76,6 +76,9 @@ jobs:
         include:
           - name: fedora
             image: fedora:44
+          # The newest Qt a distribution ships, so a change in it shows here first.
+          - name: fedora-qt-latest
+            image: fedora:45
           - name: debian
             image: debian:trixie
     name: build (${{ matrix.name }})
@@ -84,7 +87,7 @@ jobs:
     steps:
       # git has to exist before checkout, or the action cannot clone.
       - name: Install build dependencies (Fedora)
-        if: matrix.name == 'fedora'
+        if: startsWith(matrix.name, 'fedora')
         run: >-
           dnf install -y --setopt=install_weak_deps=False
           git gcc-c++ cmake ninja-build make
