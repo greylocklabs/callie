@@ -164,6 +164,7 @@ private Q_SLOTS:
     void linksOpenOnOneClickOnly();
     void customRepeatsAreWritten();
     void detachedOccurrencesChangeAlone();
+    void aCalendarLinkOpensItsSubscription();
 
 private:
     std::unique_ptr<QTemporaryDir> m_dir;
@@ -1226,6 +1227,23 @@ void TestEventEdit::customRepeatsAreWritten()
     QCOMPARE(form->property("custom").toMap().value(u"weekdays"_s).toList(), QVariantList{6});
     QCOMPARE(changes(u"all"_s).value(u"recurrence"_s).toStringList(),
              QStringList{u"RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SA"_s});
+}
+
+void TestEventEdit::aCalendarLinkOpensItsSubscription()
+{
+    // As a browser hands one over, or one is dropped on the window.
+    const QVariantList urls{QUrl(u"webcal://example.com/holidays.ics"_s)};
+    QMetaObject::invokeMethod(m_window, "openFiles", Q_ARG(QVariant, QVariant(urls)));
+    const auto dialog = [this]() -> QObject * {
+        for (QObject *o : m_window->findChildren<QObject *>()) {
+            if (QString::fromLatin1(o->metaObject()->className()).startsWith(u"SubscribeDialog"))
+                return o;
+        }
+        return nullptr;
+    };
+    QTRY_VERIFY(dialog());
+    QCOMPARE(dialog()->property("link").toString(), u"webcal://example.com/holidays.ics"_s);
+    QTRY_VERIFY(dialog()->property("opened").toBool());
 }
 
 QTEST_MAIN(TestEventEdit)
