@@ -57,7 +57,7 @@ Popup {
         response = event.response || ""
         pending = ""
         deleteButton.armed = false
-        actions.clearError()
+        eventActions.clearError()
         open()
     }
 
@@ -73,13 +73,13 @@ Popup {
     function perform(action, wholeSeries) {
         pending = ""
         if (action === "delete")
-            actions.remove(event, wholeSeries)
+            eventActions.remove(event, wholeSeries)
         else
-            actions.respond(event, action, wholeSeries)
+            eventActions.respond(event, action, wholeSeries)
     }
 
     EventActions {
-        id: actions
+        id: eventActions
         source: root.source
         onResponded: (eventId, status) => {
             if (eventId === root.event.eventId)
@@ -94,8 +94,8 @@ Popup {
 
     /// Copies the event to the same time, in a calendar that can take it.
     function duplicate() {
-        actions.duplicate(event, new Date(NaN), Settings.defaultCalendar
-                          || Settings.newEventCalendar)
+        eventActions.duplicate(event, new Date(NaN), Settings.defaultCalendar
+                               || Settings.newEventCalendar)
     }
 
     /// The event was copied, to be pasted elsewhere.
@@ -128,7 +128,7 @@ Popup {
     }
     Shortcut {
         sequences: root.keysFor("duplicate")
-        enabled: root.opened && !root.editing && !actions.busy
+        enabled: root.opened && !root.editing && !eventActions.busy
         onActivated: root.duplicate()
     }
 
@@ -245,7 +245,7 @@ Popup {
                 EventEditor {
                     id: editor
                     width: parent.width - 2 * parent.padding
-                    actions: actions
+                    actions: eventActions
                     onFinished: saved => {
                         root.editing = false
                         if (saved)
@@ -372,7 +372,7 @@ Popup {
                             label: answer.modelData.label
                             selected: root.response === answer.modelData.status
                             hoverColor: AppTheme.answerHover
-                            enabled: !actions.busy
+                            enabled: !eventActions.busy
                             onClicked: root.act(answer.modelData.status)
                         }
                     }
@@ -403,8 +403,9 @@ Popup {
                     value: root.location
                     linked: true
                     onActivated: {
-                        if (!Qt.openUrlExternally(actions.mapUrl(Settings.mapApp, root.location)))
-                            Qt.openUrlExternally(actions.mapUrl("osm", root.location))
+                        if (!Qt.openUrlExternally(eventActions.mapUrl(Settings.mapApp,
+                                                                      root.location)))
+                            Qt.openUrlExternally(eventActions.mapUrl("osm", root.location))
                     }
                 }
                 Detail {
@@ -511,17 +512,17 @@ Popup {
                     StickerButton {
                         text: qsTr("Duplicate")
                         tip: root.tip(qsTr("Duplicate this event"), "duplicate")
-                        enabled: !actions.busy
+                        enabled: !eventActions.busy
                         onClicked: root.duplicate()
                     }
                     StickerButton {
                         visible: (root.event.attendees || []).length > 0
                         text: qsTr("Email guests")
-                        onClicked: Qt.openUrlExternally(actions.mailGuests(root.event))
+                        onClicked: Qt.openUrlExternally(eventActions.mailGuests(root.event))
                     }
                     // The event's page on Google Calendar or Outlook on the web.
                     StickerButton {
-                        readonly property string site: actions.webSite(root.webUrl)
+                        readonly property string site: eventActions.webSite(root.webUrl)
 
                         visible: site !== ""
                         text: site === "google" ? qsTr("Open in Google Calendar") : qsTr(
@@ -540,7 +541,7 @@ Popup {
                     DangerButton {
                         id: deleteButton
                         visible: root.event.canEdit === true
-                        enabled: !actions.busy
+                        enabled: !eventActions.busy
                         label: qsTr("Delete")
                         armedLabel: qsTr("Click again to delete")
                         confirms: !root.repeats
@@ -550,9 +551,10 @@ Popup {
                 }
 
                 Text {
-                    visible: actions.error !== "" && actions.errorEventId === root.event.eventId
+                    visible: eventActions.error !== "" && eventActions.errorEventId
+                             === root.event.eventId
                     width: parent.width - 2 * parent.padding
-                    text: actions.error
+                    text: eventActions.error
                     wrapMode: Text.Wrap
                     color: Theme.danger
                     font.family: Theme.fontFamily

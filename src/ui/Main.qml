@@ -100,7 +100,7 @@ ApplicationWindow {
     function reveal() {
         if (revealUid === "")
             return
-        const row = events.rowOf(revealUid, revealStart)
+        const row = eventModel.rowOf(revealUid, revealStart)
         if (row < 0)
             return
         revealUid = ""
@@ -139,14 +139,14 @@ ApplicationWindow {
     }
 
     Connections {
-        target: events
+        target: eventModel
         function onRevisionChanged() {
             window.reveal()
         }
     }
 
     EventModel {
-        id: events
+        id: eventModel
         source: window.source
         rangeStart: window.rangeStart
         dayCount: window.rangeDays
@@ -847,7 +847,7 @@ ApplicationWindow {
                 height: parent.height
                 today: todayModel
                 month: monthModel
-                events: events
+                events: eventModel
                 onDayPicked: day => window.focusDate = day
             }
 
@@ -863,7 +863,7 @@ ApplicationWindow {
                     onLoaded: window.reveal()
                     sourceComponent: Component {
                         WeekView {
-                            model: events
+                            model: eventModel
                             anchorDate: window.rangeStart
                             dayCount: window.view === "day" ? 1 : 7
                             onDayClicked: day => window.showDay(day)
@@ -882,7 +882,7 @@ ApplicationWindow {
                     active: window.view === "month"
                     sourceComponent: Component {
                         MonthView {
-                            model: events
+                            model: eventModel
                             rangeStart: window.rangeStart
                             dayCount: window.rangeDays
                             month: window.focusDate.getMonth()
@@ -898,7 +898,7 @@ ApplicationWindow {
                     active: window.view === "agenda"
                     sourceComponent: Component {
                         AgendaView {
-                            model: events
+                            model: eventModel
                             rangeStart: window.rangeStart
                             dayCount: window.rangeDays
                             onEventCopied: event => window.copyEvent(event)
@@ -936,7 +936,7 @@ ApplicationWindow {
     // the first events to show, so the card does not open over a window still
     // busy loading.
     Connections {
-        target: events
+        target: eventModel
         enabled: !whatsNewDelay.checked
         function onRevisionChanged() {
             whatsNewDelay.start()
@@ -1033,7 +1033,8 @@ ApplicationWindow {
         const link = urls.find(url => Subscribed.accepts(url))
         if (link) {
             subscribeDialog.active = true
-            subscribeDialog.popup.link = link.toString()
+            const dialog = subscribeDialog.popup as SubscribeDialog
+            dialog.link = link.toString()
             subscribeDialog.open()
             return
         }
@@ -1174,7 +1175,7 @@ ApplicationWindow {
         contentItem: Sidebar {
             today: todayModel
             month: monthModel
-            events: events
+            events: eventModel
             onDayPicked: day => {
                 window.focusDate = day
                 sidebarDrawer.close()
@@ -1268,11 +1269,23 @@ ApplicationWindow {
 
     KeyRouter {
         id: keys
-        window: window
         viMode: Settings.viMode
         leaderKey: Settings.leaderKey
         leaderTimeout: Settings.leaderTimeout
-        onTriggered: id => window.run(id)
+    }
+
+    // Given apart from the router, inside which its own window property would be read for the
+    // app's.
+    Binding {
+        target: keys
+        property: "window"
+        value: window
+    }
+    Connections {
+        target: keys
+        function onTriggered(id) {
+            window.run(id)
+        }
     }
 
     // The shortcuts that always work. Those for an open card live in the card,

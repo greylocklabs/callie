@@ -39,10 +39,10 @@ Rectangle {
     /// The latest a drag can start the event in its day, leaving one snap before midnight.
     readonly property int latestStart: 24 * 60 - AppTheme.snapMinutes
     /// Minutes the top edge moves the start, which the end stays put for.
-    readonly property int topShift: top.active || settling ? Settings.times.shiftWithinDay(start,
-                                                                                           top.minutes,
-                                                                                           latestStart) :
-                                                             0
+    readonly property int topShift: topEdge.active || settling ? Settings.times.shiftWithinDay(start,
+                                                                                               topEdge.minutes,
+                                                                                               latestStart) :
+                                                                 0
     readonly property int dragShift: drag.active || settling ? Settings.times.shiftWithinDay(start,
                                                                                              drag.minutes,
                                                                                              latestStart) :
@@ -82,7 +82,7 @@ Rectangle {
         dayShiftX = 0
         drag.minutes = 0
         stretch.minutes = 0
-        top.minutes = 0
+        topEdge.minutes = 0
     }
 
     /// How far a press has moved from where it began.
@@ -290,7 +290,7 @@ Rectangle {
             cursorShape: Qt.SizeVerCursor
         }
         DragHandler {
-            id: top
+            id: topEdge
 
             property int minutes: 0
 
