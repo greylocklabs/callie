@@ -43,9 +43,9 @@ Item {
         if (!moving)
             return
         if (message !== "") {
-            error.text = message
-            placeBeside(moving, error)
-            error.open()
+            errorTip.text = message
+            placeBeside(moving, errorTip)
+            errorTip.open()
         }
         moving.settle()
         moving = null
@@ -72,7 +72,8 @@ Item {
     }
 
     Tip {
-        id: error
+        id: errorTip
+        objectName: "moveError"
         timeout: 5000
     }
 }

@@ -18,6 +18,7 @@
 #include <QtQml/qqmlextensionplugin.h>
 
 #include <functional>
+#include <utility>
 
 Q_IMPORT_QML_PLUGIN(Callie_UiPlugin)
 Q_IMPORT_QML_PLUGIN(Greylock_UiPlugin)
@@ -36,6 +37,7 @@ private Q_SLOTS:
     void aMovedEventStaysInSight();
     void aShortEventKeepsItsMiddleToGrab();
     void aReadOnlyEventUnderneathLeavesTheDragAlone();
+    void aRefusedMoveSaysWhyAndTheNextMoveLands();
 };
 
 /// The visible event block showing `summary`.
@@ -80,6 +82,24 @@ public:
         });
         return promise->future();
     }
+};
+
+/// The sample week, but the first change sent is refused, as a server might refuse it.
+class RefusingOnce : public SampleSource
+{
+public:
+    void moveEvent(const Event &event, const QDateTime &start, const QDateTime &end,
+                   bool wholeSeries, Created done) override
+    {
+        if (std::exchange(m_refuse, false)) {
+            done(Outcome(u"The calendar refused the change"_s));
+            return;
+        }
+        SampleSource::moveEvent(event, start, end, wholeSeries, std::move(done));
+    }
+
+private:
+    bool m_refuse = true;
 };
 
 /// Scrolls the week to the end of the day, where the evening's events are,
@@ -601,6 +621,47 @@ void TestWeekDrag::aReadOnlyEventUnderneathLeavesTheDragAlone()
 }
 
 QTEST_MAIN(TestWeekDrag)
+void TestWeekDrag::aRefusedMoveSaysWhyAndTheNextMoveLands()
+{
+    QQuickStyle::setStyle(u"Basic"_s);
+    QTemporaryDir dir;
+    Settings settings(dir.filePath(u"s.ini"_s));
+    SettingsForeign::s_instance = &settings;
+    Clock::instance()->freeze(QDateTime(QDate(2026, 10, 7), QTime(13, 40)));
+    RefusingOnce source;
+    QQmlApplicationEngine engine;
+    engine.setInitialProperties({{u"source"_s, QVariant::fromValue<CalendarSource *>(&source)}});
+    engine.loadFromModule("Callie.Ui", "Main");
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    window->resize(1280, 1300);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const int hour = showEvening(window);
+    QVERIFY(hour > 0);
+    auto *tip = window->findChild<QObject *>(u"moveError"_s);
+    QVERIFY(tip);
+
+    // Refused, the event stays and the tip says why.
+    const Event before = climbing(source);
+    QQuickItem *block = nullptr;
+    QTRY_VERIFY((block = findBlock(window->contentItem(), u"Climbing"_s)));
+    QPoint center = block->mapToScene(QPointF(block->width() / 2, 10)).toPoint();
+    drag(window, center, center + QPoint(0, hour));
+    QCOMPARE(climbing(source).start, before.start);
+    QTRY_VERIFY(tip->property("visible").toBool());
+    QCOMPARE(tip->property("text").toString(), u"The calendar refused the change"_s);
+
+    // Clearing that error as the next move starts is no new failure: the move lands, and the
+    // tip still says only what was refused.
+    QTRY_VERIFY((block = findBlock(window->contentItem(), u"Climbing"_s)));
+    QTest::qWait(300);
+    center = block->mapToScene(QPointF(block->width() / 2, 10)).toPoint();
+    drag(window, center, center + QPoint(0, hour));
+    QTRY_COMPARE(climbing(source).start, before.start.addSecs(3600));
+    QCOMPARE(tip->property("text").toString(), u"The calendar refused the change"_s);
+}
+
 void TestWeekDrag::hoursFitTheWorkingDay()
 {
     QQuickStyle::setStyle(u"Basic"_s);
